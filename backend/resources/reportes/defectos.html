@@ -151,7 +151,7 @@
     <p class="ayuda" id="n-clave"></p>
     <input type="text" id="c-usuario" autocomplete="username" hidden>
     <div class="campo"><label for="c-actual">Contraseña actual</label><input type="password" id="c-actual" name="actual" required autocomplete="current-password" aria-describedby="e-clave"></div>
-    <div class="campo"><label for="c-nueva">Contraseña nueva (8 o más)</label><input type="password" id="c-nueva" name="nueva" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="e-clave"></div>
+    <div class="campo"><label for="c-nueva">Contraseña nueva</label><input type="password" id="c-nueva" name="nueva" required maxlength="72" autocomplete="new-password" aria-describedby="e-clave"></div>
     <div class="campo"><label for="c-otra">Repetí la nueva</label><input type="password" id="c-otra" name="otra" required autocomplete="new-password" aria-describedby="e-clave"></div>
     <p class="error" id="e-clave" role="alert"></p>
     <div class="pie"><button type="button" id="cerrar-clave">CANCELAR</button><button type="submit" class="fuerte">CAMBIAR</button></div>
@@ -169,7 +169,7 @@
     <h2 id="t-usuario"></h2>
     <div class="campo"><label for="u-usuario">Usuario</label><input type="text" id="u-usuario" name="usuario" required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="a-usuario e-usuario"><span class="ayuda" id="a-usuario">Sin espacios. Ejemplo: juan.perez</span></div>
     <div class="campo"><label for="u-nombre">Nombre y apellido</label><input type="text" id="u-nombre" name="nombre" required maxlength="120" autocomplete="off" aria-describedby="e-usuario"></div>
-    <div class="campo"><label for="u-clave" id="l-u-clave"></label><input type="password" id="u-clave" name="password" minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="a-u-clave e-usuario"><span class="ayuda" id="a-u-clave"></span></div>
+    <div class="campo"><label for="u-clave" id="l-u-clave"></label><input type="password" id="u-clave" name="password" maxlength="72" autocomplete="new-password" aria-describedby="a-u-clave e-usuario"><span class="ayuda" id="a-u-clave"></span></div>
     <label class="op"><input type="checkbox" id="u-admin"> Administrador: puede crear y dar de baja usuarios</label><br>
     <label class="op" id="l-u-activo"><input type="checkbox" id="u-activo"> Activo: puede entrar</label>
     <p class="error" id="e-usuario" role="alert"></p>
@@ -279,7 +279,7 @@ $("f-clave").addEventListener("submit", async (e) => {
   const f = new FormData($("f-clave"));
   const mal = (t, c) => { $("e-clave").textContent = t; c.setAttribute("aria-invalid", "true"); c.focus(); };
   if (!f.get("actual")) return mal("Escribí tu contraseña actual", $("c-actual"));
-  if (f.get("nueva").length < 8) return mal("La contraseña nueva tiene que tener 8 caracteres o más", $("c-nueva"));
+  if (!f.get("nueva")) return mal("Escribí la contraseña nueva", $("c-nueva"));
   if (f.get("nueva") !== f.get("otra")) return mal("Las dos contraseñas nuevas no coinciden", $("c-otra"));
   const b = e.submitter;
   if (b) b.disabled = true;
@@ -325,7 +325,7 @@ function abrirUsuario(u) {
   $("u-admin").checked = !!u?.admin;
   $("u-activo").checked = u ? u.activo : true;
   $("l-u-activo").hidden = !u;
-  $("l-u-clave").textContent = u ? "Contraseña provisoria nueva" : "Contraseña provisoria (8 o más)";
+  $("l-u-clave").textContent = u ? "Contraseña provisoria nueva" : "Contraseña provisoria";
   $("a-u-clave").textContent = u ? "Dejala vacía para no cambiarla. Si la ponés, la persona tiene que cambiarla al entrar." : "La persona la tiene que cambiar la primera vez que entra.";
   $("d-usuario").showModal();
   (u ? $("u-nombre") : $("u-usuario")).focus();

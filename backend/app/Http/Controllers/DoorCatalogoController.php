@@ -14,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 /** Pagina /defectos: lista de defectos de door trim, con usuario y contraseña propios. */
 class DoorCatalogoController extends Controller
 {
-    private const CLAVE = ['required', 'string', 'min:8', 'max:72'];
+    // Sin largo minimo, a pedido de la planta.
+    private const CLAVE = ['required', 'string', 'max:72'];
     private const TEXTOS = [
         'nombre.required'    => 'Escribí el nombre',
         'nombre.min'         => 'El nombre es muy corto',
@@ -23,7 +24,6 @@ class DoorCatalogoController extends Controller
         'usuario.required'   => 'Escribí el usuario',
         'usuario.regex'      => 'El usuario va sin espacios: letras, números, punto o guion (3 a 40)',
         'password.required'  => 'Escribí la contraseña',
-        'password.min'       => 'La contraseña tiene que tener 8 caracteres o más',
         'password.max'       => 'La contraseña es muy larga (hasta 72)',
         'current_password.required' => 'Escribí tu contraseña actual',
     ];
@@ -112,7 +112,7 @@ class DoorCatalogoController extends Controller
                 'nombre'   => ['required', 'string', 'min:2', 'max:120'],
                 'admin'    => ['required', 'boolean'],
                 'activo'   => ['required', 'boolean'],
-                'password' => ['nullable', 'string', 'min:8', 'max:72'],
+                'password' => ['nullable', 'string', 'max:72'],
             ], self::TEXTOS);
             Usuarios::modificar($id, $d, $u);
             return Usuarios::listar();

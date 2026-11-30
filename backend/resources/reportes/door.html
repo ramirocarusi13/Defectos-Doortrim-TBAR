@@ -13,6 +13,7 @@
     --c-panel: #2a78d6; --c-armrest: #eb6834; --c-garnish: #1baf7a; --c-ornamento: #eda100; --c-otro: #94a3b8;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--fondo); color: var(--tinta); font: 14px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
   main { max-inline-size: 1700px; margin-inline: auto; padding: 12px 16px 40px; }
   header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; background: var(--marca); border-radius: 6px; padding: 8px 12px; }
@@ -115,6 +116,7 @@
     <label>DESDE <input type="date" id="desde"></label>
     <label>HASTA <input type="date" id="hasta"></label>
     <label>PIEZA <select id="f-pieza" data-campo="pieza"></select></label>
+    <label id="l-posicion">POSICIÓN <select id="f-posicion" data-campo="posicion"></select></label>
     <label>MODELO <select id="f-modelo" data-campo="modelo"></select></label>
     <label>DEFECTO <select id="f-defecto" data-campo="defecto"></select></label>
     <label>PUESTO <select id="f-puesto" data-campo="puesto"></select></label>
@@ -131,10 +133,12 @@
   <!-- Solo en el PDF: ahi no salen los filtros -->
   <p class="nota solo-imprimir" id="resumen"></p>
   <section class="kpis" id="kpis" aria-label="Resumen"></section>
+  <section class="tarjeta" id="s-posicion"><h2>TOP 3 FR Y RR (críticos primero)</h2><div class="dos" id="top3-posicion"></div></section>
+  <section class="tarjeta" id="s-pieza"><h2>TOP 3 (críticos primero)</h2><div class="dos" id="top3"></div></section>
   <section class="tarjeta"><h2>DEFECTOS POR DÍA</h2><div id="g-dia"></div></section>
   <div class="dos">
-    <section class="tarjeta"><h2>QUÉ DEFECTO (TOP 12, críticos primero)</h2><div id="g-defecto"></div></section>
-    <section class="tarjeta"><h2>POR MODELO (TOP 12)</h2><div id="g-modelo"></div></section>
+    <section class="tarjeta"><h2>DEFECTOS MÁS REPETIDOS (críticos primero)</h2><div id="g-defecto"></div></section>
+    <section class="tarjeta"><h2>POR MODELO</h2><div id="g-modelo"></div></section>
   </div>
   <div class="tres">
     <section class="tarjeta"><h2>POR TURNO</h2><div id="g-turno"></div></section>
@@ -143,10 +147,9 @@
     <section class="tarjeta"><h2>POR ESTADO</h2><div id="g-estado"></div></section>
     <section class="tarjeta"><h2>QUIÉN LO CARGÓ</h2><div id="g-cargo"></div></section>
     <section class="tarjeta"><h2>POR PUESTO</h2><div id="g-puesto"></div></section>
-    <section class="tarjeta"><h2>POR CARA DE LA PIEZA (TOP 8)</h2><div id="g-vista"></div></section>
+    <section class="tarjeta"><h2>POR CARA DE LA PIEZA</h2><div id="g-vista"></div></section>
     <section class="tarjeta"><h2>POR HORA DEL DÍA</h2><div id="g-hora"></div></section>
   </div>
-  <section class="tarjeta"><h2>TOP 3 DEFECTOS POR PIEZA (críticos primero)</h2><div class="tres" id="top3"></div></section>
   <section class="tarjeta larga"><h2 id="t-modelo">DEFECTOS POR MODELO Y DÍA</h2><div id="m-modelo"></div></section>
   <section class="tarjeta larga"><h2 id="t-defecto">TIPO DE DEFECTO POR DÍA (críticos primero)</h2><div id="m-defecto"></div></section>
   <section class="tarjeta larga">
@@ -200,11 +203,16 @@ function conGlobo(el, texto) {
   el.addEventListener("pointerleave", () => { globo.hidden = true; });
 }
 
+// Posicion de la pieza, del modelo que dice la etiqueta ("D3H FR LH").
+const posicionDe = (x) => (String(x.modelo || "").match(/ (FR|RR)( |$)/) || [])[1] || "SIN POSICIÓN";
+
 // ---- Que reporte es
 const REPORTE = location.pathname.replace(/\/+$/, "").endsWith("/reportes-armrest") ? "armrest" : "doortrim";
 const TITULO = REPORTE === "armrest" ? "REPORTE DE DEFECTOS ARMREST / ORNAMENTO" : "REPORTE DE DEFECTOS DOOR TRIM";
 $("titulo").textContent = TITULO;
 document.title = REPORTE === "armrest" ? "Reportes Armrest / Ornamento" : "Reportes Door Trim";
+$("s-posicion").hidden = $("l-posicion").hidden = REPORTE === "armrest";
+$("s-pieza").hidden = REPORTE !== "armrest";
 $("otro").textContent = REPORTE === "armrest" ? "VER DOOR TRIM" : "VER ARMREST / ORNAMENTO";
 $("otro").href = REPORTE === "armrest" ? "/reportes" : "/reportes-armrest";
 
@@ -394,12 +402,12 @@ function dibujar() {
   columnas("g-hora", horas.map((_, i) => hh(i)), [{ nombre: "Defectos", color: "var(--acento)" }], (i) => horas[i], 200, (i, t) => hh(i) + ":00 a " + hh(i) + ":59\n" + fmt(t) + " defectos");
 
   // Top 3 por pieza
-  $("top3").replaceChildren(...(series.length ? series.map(({ nombre }) => {
-    const xs = filas.filter((x) => x.pieza === nombre);
-    const top = contarDefectos(xs).slice(0, 3);
-    return h("div", { class: "top3" }, h("h3", {}, nombre + " · " + fmt(suma(xs))),
-      h("table", {}, h("tbody", {}, top.map((t) => h("tr", {}, h("td", {}, rangoChip(t.rango)), h("td", {}, t.nombre), h("td", {}, h("b", {}, fmt(t.n))))))));
-  }) : [vacio()]));
+  const top3 = (titulo, xs) => h("div", { class: "top3" }, h("h3", {}, titulo + " · " + fmt(suma(xs))),
+    xs.length
+      ? h("table", {}, h("tbody", {}, contarDefectos(xs).slice(0, 3).map((t) => h("tr", {}, h("td", {}, rangoChip(t.rango)), h("td", {}, t.nombre), h("td", {}, h("b", {}, fmt(t.n)))))))
+      : h("div", { class: "vacio" }, "Sin defectos"));
+  $("top3").replaceChildren(...(series.length ? series.map(({ nombre }) => top3(nombre, filas.filter((x) => x.pieza === nombre))) : [vacio()]));
+  $("top3-posicion").replaceChildren(...["FR", "RR"].map((p) => top3(p, filas.filter((x) => x.posicion === p))));
 
   matriz("m-modelo", "t-modelo", "MODELO", (x) => x.modelo, dias);
   matriz("m-defecto", "t-defecto", "DEFECTO", claveDefecto, dias, true);
@@ -415,7 +423,7 @@ function dibujar() {
       h("td", {}, x.cargo), h("td", {}, x.puesto), h("td", {}, x.estado), h("td", {}, x.reparado || "-"), h("td", {}, x.valido || "-")))))) : vacio());
 
   const d = $("desde").value, a = $("hasta").value;
-  $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreEquipo(turno) : "Todos") + sel.map((f) => " · " + f.dataset.campo.toUpperCase() + ": " + f.value).join("");
+  $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreEquipo(turno) : "Todos") + sel.map((f) => " · " + (f.dataset.campo === "posicion" ? "POSICIÓN" : f.dataset.campo.toUpperCase()) + ": " + f.value).join("");
 }
 
 // ---- Filtros
@@ -439,6 +447,7 @@ async function cargar() {
     if (!r.ok || j.error) throw new Error(j.message || "Error " + r.status);
     if (n !== pedido) return; // ya se pidio otro rango
     datos = j.data;
+    for (const x of datos.defectos) x.posicion = posicionDe(x);
     $("actualizado").textContent = "Actualizado " + datos.actualizado.slice(11, 16);
     $("aviso").hidden = !datos.truncado;
     $("aviso").textContent = datos.truncado ? "Hay demasiados defectos en el período: se muestran los últimos 20.000. Elegí un rango más corto." : "";
@@ -472,7 +481,7 @@ $("excel").addEventListener("click", () => {
   // ; y BOM: Excel en español lo abre directo. Un texto que empieza con = + - @ se
   // marca como texto para que Excel no lo tome como formula.
   const c = (v) => { let t = String(v ?? ""); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replaceAll('"', '""') + '"'; };
-  const lin = [["Fecha", "Jornada", "Turno", "Horario", "Pieza", "Modelo", "Código", "Defecto", "Rango", "Cantidad", "Cara", "QR", "Cargó", "Puesto", "Estado", "Resolvió", "Validó"], ...filas.map((x) => [x.fecha, x.dia, nombreEquipo(x.equipo), nombreTurno(x.turno), x.pieza, x.modelo, x.codigo, x.defecto, x.rango, x.cantidad, x.vista, x.qr, x.cargo, x.puesto, x.estado, x.reparado, x.valido])];
+  const lin = [["Fecha", "Jornada", "Turno", "Horario", "Posición", "Pieza", "Modelo", "Código", "Defecto", "Rango", "Cantidad", "Cara", "QR", "Cargó", "Puesto", "Estado", "Resolvió", "Validó"], ...filas.map((x) => [x.fecha, x.dia, nombreEquipo(x.equipo), nombreTurno(x.turno), x.posicion, x.pieza, x.modelo, x.codigo, x.defecto, x.rango, x.cantidad, x.vista, x.qr, x.cargo, x.puesto, x.estado, x.reparado, x.valido])];
   const url = URL.createObjectURL(new Blob(["﻿" + lin.map((l) => l.map(c).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
   h("a", { href: url, download: "defectos-" + REPORTE + "-" + hoy() + ".csv" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);

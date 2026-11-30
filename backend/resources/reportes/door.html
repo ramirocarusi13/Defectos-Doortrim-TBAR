@@ -15,9 +15,9 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--fondo); color: var(--tinta); font: 14px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
   main { max-inline-size: 1700px; margin-inline: auto; padding: 12px 16px 40px; }
-  header { display: flex; align-items: center; gap: 12px; background: var(--marca); border-radius: 6px; padding: 8px 12px; }
-  header img { block-size: 46px; background: #fff; border-radius: 6px; padding: 5px 12px; object-fit: contain; }
-  h1 { flex: 1; margin: 0; color: #fff; text-align: center; font-size: clamp(20px, 3vw, 36px); letter-spacing: .03em; text-wrap: balance; }
+  header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; background: var(--marca); border-radius: 6px; padding: 8px 12px; }
+  header img { justify-self: start; block-size: 46px; background: #fff; border-radius: 6px; padding: 5px 12px; object-fit: contain; }
+  h1 { margin: 0; color: #fff; text-align: center; font-size: clamp(20px, 3vw, 36px); letter-spacing: .03em; text-wrap: balance; }
   header time { color: #fed7aa; font-size: 12px; text-align: right; min-inline-size: 110px; }
   .tarjeta { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); padding: 12px; margin-block-start: 12px; min-inline-size: 0; }
   .filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; }
@@ -73,7 +73,7 @@
   .nota { color: var(--tinta3); font-size: 12px; }
   #globo { position: fixed; z-index: 10; pointer-events: none; background: #0f172a; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 12px; max-inline-size: 280px; white-space: pre-line; }
   #globo[hidden] { display: none; }
-  @media (max-width: 700px) { header img, header time { display: none; } .kpi b { font-size: 34px; } }
+  @media (max-width: 700px) { header { grid-template-columns: 1fr; } header img, header time { display: none; } .kpi b { font-size: 34px; } }
   @media print {
     @page { size: A4 landscape; margin: 8mm; }
     .no-imprimir { display: none !important; }

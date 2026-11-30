@@ -84,6 +84,20 @@ Route::group(['middleware' => ['cors', 'json.response']], function () {
     Route::post('eol-door', [\App\Http\Controllers\EolDoorController::class, 'crearDoor']);
     Route::post('eol-door/marcar-y-cambiar', [\App\Http\Controllers\EolDoorController::class, 'marcarYCambiar']);
     Route::get('eol-door/defectos', [\App\Http\Controllers\EolDoorController::class, 'defectos']);
+    // Pagina /defectos: editar la lista de defectos (usuario y contrasena propios; el
+    // permiso lo revisa DoorCatalogoController en cada pedido).
+    Route::prefix('eol-door/catalogo')->group(function () {
+        Route::post('login', [\App\Http\Controllers\DoorCatalogoController::class, 'login'])->middleware('throttle:20,1');
+        Route::post('salir', [\App\Http\Controllers\DoorCatalogoController::class, 'salir']);
+        Route::post('clave', [\App\Http\Controllers\DoorCatalogoController::class, 'clave'])->middleware('throttle:20,1');
+        Route::get('', [\App\Http\Controllers\DoorCatalogoController::class, 'index']);
+        Route::get('historial', [\App\Http\Controllers\DoorCatalogoController::class, 'historial']);
+        Route::post('', [\App\Http\Controllers\DoorCatalogoController::class, 'store']);
+        Route::put('{id}', [\App\Http\Controllers\DoorCatalogoController::class, 'update'])->whereNumber('id');
+        Route::get('usuarios', [\App\Http\Controllers\DoorCatalogoController::class, 'usuarios']);
+        Route::post('usuarios', [\App\Http\Controllers\DoorCatalogoController::class, 'crearUsuario']);
+        Route::put('usuarios/{id}', [\App\Http\Controllers\DoorCatalogoController::class, 'modificarUsuario'])->whereNumber('id');
+    });
     Route::post('eol-door/qr', [\App\Http\Controllers\EolDoorController::class, 'interpretarQr']);
     Route::get('eol-door/control-final', [\App\Http\Controllers\EolDoorController::class, 'controlFinal']);
     Route::get('eol-door/reporte', [\App\Http\Controllers\EolDoorController::class, 'reporte']);

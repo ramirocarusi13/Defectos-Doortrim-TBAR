@@ -24,6 +24,14 @@ return [
         2 => ['FR|RH', 'RR|LH'],
     ],
 
+    // Pagina /defectos: puestos en los que puede salir cada defecto (la app manda el
+    // suyo en GET eol-door/defectos?puesto=).
+    'puestos_defectos' => [
+        '1'       => 'Tablet puesto 1',
+        '2'       => 'Tablet puesto 2',
+        'ESCANEO' => 'Celular (armrest y ornamento)',
+    ],
+
     // Puesto de reetiquetado (panel NG): cada puesto imprime en su Zebra (ZPL por
     // TCP 9100). El numero del puesto es el de la impresora.
     // OJO 05/11/2026: la impresora 4 perdio la IP (.90 por DHCP; quedo en la

@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defectos Door Trim</title>
+<style>
+  :root {
+    color-scheme: light;
+    --fondo: #f1f5f9; --sup: #fff; --linea: #e2e8f0; --tinta: #0f172a; --tinta2: #475569; --tinta3: #64748b;
+    --marca: #9a3412; --suave: #fff7ed; --foco: #0b57d0; --oscuro: #1e293b; --ok: #15803d; --mal: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta); font: 15px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
+  main { max-inline-size: 1400px; margin-inline: auto; padding: 12px 16px 40px; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--marca); border-radius: 6px; padding: 8px 12px; color: #fff; }
+  header img { block-size: 46px; background: #fff; border-radius: 6px; padding: 5px 12px; }
+  h1 { flex: 1; margin: 0; text-align: center; font-size: clamp(20px, 3vw, 34px); letter-spacing: .03em; text-wrap: balance; }
+  h2 { margin: 0 0 12px; font-size: 20px; }
+  .tarjeta { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); padding: 14px; margin-block-start: 12px; }
+  button, input, select { font: inherit; font-size: max(1rem, 1em); color: var(--tinta); border: 1px solid #767676; border-radius: 6px; background: #fff; padding: 8px 12px; min-block-size: 44px; }
+  button { font-weight: 700; cursor: pointer; }
+  button:hover { border-color: #ea580c; background: var(--suave); }
+  button.fuerte { background: var(--ok); border-color: var(--ok); color: #fff; }
+  button.fuerte:hover { background: #166534; }
+  button.claro { background: transparent; border-color: #fed7aa; color: #fff; }
+  button.claro:hover { background: #7c2d12; }
+  button[aria-pressed="true"] { background: var(--oscuro); border-color: var(--oscuro); color: #fff; }
+  button:disabled { opacity: .55; cursor: default; }
+  :focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+  input[type="checkbox"], input[type="radio"] { inline-size: 22px; block-size: 22px; min-block-size: 0; accent-color: var(--ok); margin: 0; }
+  .campo { display: flex; flex-direction: column; gap: 4px; margin-block-end: 18px; }
+  .campo > label { font-weight: 700; }
+  .ayuda { color: var(--tinta3); font-size: 13px; }
+  fieldset { border: 1px solid var(--linea); border-radius: 6px; margin: 0 0 18px; padding: 8px 14px 12px; }
+  legend { font-weight: 700; padding-inline: 4px; }
+  .ops { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+  .op { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; cursor: pointer; }
+  .error { color: var(--mal); font-weight: 700; }
+  .error:not(:empty)::before { content: "⚠ "; }
+  #entrar { max-inline-size: 420px; margin: 40px auto; }
+  #entrar input { inline-size: 100%; }
+  .barra { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .barra .der { margin-inline-start: auto; }
+  .grupo { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tabla { overflow: auto; max-block-size: 72vh; border: 1px solid var(--linea); border-radius: 6px; margin-block-start: 12px; }
+  table { border-collapse: separate; border-spacing: 0; inline-size: 100%; }
+  thead { position: sticky; inset-block-start: 0; z-index: 1; }
+  thead th { background: var(--oscuro); color: #fff; text-align: left; padding: 8px 10px; white-space: nowrap; font-size: 13px; }
+  tbody th, td { padding: 4px 10px; border-block-end: 1px solid var(--linea); text-align: left; background: #fff; }
+  tbody th { font-weight: 600; }
+  td.c, th.c { text-align: center; }
+  td .si { color: var(--ok); font-weight: 700; } td .no { color: #94a3b8; }
+  tr.quitado th, tr.quitado td { background: #f8fafc; color: var(--tinta3); }
+  tr.quitado th { text-decoration: line-through; }
+  .rango { display: inline-block; min-inline-size: 26px; text-align: center; border-radius: 4px; padding: 1px 7px; font-size: 13px; font-weight: 700; background: #e2e8f0; color: #334155; white-space: nowrap; }
+  .rango.A { background: #dc2626; color: #fff; }
+  .vacio { text-align: center; color: var(--tinta3); padding: 30px 0; }
+  dialog { border: 0; border-radius: 10px; padding: 20px; inline-size: min(640px, calc(100vw - 24px)); max-block-size: calc(100dvh - 24px); overflow: auto; box-shadow: 0 20px 60px rgb(0 0 0 / .35); }
+  dialog::backdrop { background: rgb(15 23 42 / .6); }
+  .pie { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .pie .izq { margin-inline-end: auto; color: var(--mal); border-color: var(--mal); }
+  #msj { position: fixed; inset-block-end: 20px; inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: calc(100vw - 24px); background: var(--ok); color: #fff; font-weight: 700; padding: 12px 20px; border-radius: 8px; z-index: 5; }
+  #msj:empty { display: none; } #msj.mal { background: var(--mal); }
+  @media (max-width: 700px) {
+    header img { display: none; }
+    .tabla { max-block-size: none; border: 0; }
+    table, tbody, tr, tbody th, td { display: block; } thead { display: none; }
+    tr { border: 1px solid var(--linea); border-radius: 6px; margin-block-end: 10px; overflow: hidden; }
+    td { border: 0; } td.c { text-align: left; }
+    td[data-t]::before { content: attr(data-t) ": "; color: var(--tinta3); font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/logo-tbar.png" alt="TBAR">
+    <h1>DEFECTOS DOOR TRIM</h1>
+    <span id="quien"></span>
+    <button type="button" class="claro" id="ver-usuarios" hidden>USUARIOS</button>
+    <button type="button" class="claro" id="ver-clave" hidden>CAMBIAR CONTRASEÑA</button>
+    <button type="button" class="claro" id="salir" hidden>SALIR</button>
+  </header>
+
+  <form class="tarjeta" id="entrar" method="post" aria-labelledby="t-entrar" hidden>
+    <h2 id="t-entrar">Entrar</h2>
+    <div class="campo">
+      <label for="usuario">Usuario</label>
+      <input type="text" id="usuario" name="usuario" required maxlength="40" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-describedby="e-entrar">
+    </div>
+    <div class="campo">
+      <label for="password">Contraseña</label>
+      <input type="password" id="password" name="password" required maxlength="72" autocomplete="current-password" enterkeyhint="go" aria-describedby="e-entrar">
+    </div>
+    <p class="error" id="e-entrar" role="alert"></p>
+    <button type="submit" class="fuerte">ENTRAR</button>
+  </form>
+
+  <div id="panel" hidden>
+    <section class="tarjeta">
+      <p class="ayuda" style="margin-block-start:0">Lo que guardes acá aparece solo en las tablets y el celular en unos segundos. Los defectos ya cargados conservan el rango que tenían.</p>
+      <search class="barra">
+        <div class="grupo" id="piezas" role="group" aria-label="Pieza"></div>
+        <label for="f-puesto">Puesto</label>
+        <select id="f-puesto"></select>
+        <label for="buscar">Buscar</label>
+        <input type="search" id="buscar" autocomplete="off" spellcheck="false">
+        <label class="op"><input type="checkbox" id="ver-quitados"> Ver quitados</label>
+        <div class="grupo der">
+          <button type="button" id="ver-historial">HISTORIAL</button>
+          <button type="button" class="fuerte" id="agregar">+ AGREGAR DEFECTO</button>
+        </div>
+      </search>
+      <p class="error" id="e-panel" role="alert"></p>
+      <div id="lista"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="editor" aria-labelledby="t-editor">
+  <form method="post" id="f-editor" novalidate>
+    <h2 id="t-editor"></h2>
+    <div class="campo">
+      <label for="nombre">Nombre del defecto <span aria-hidden="true">*</span></label>
+      <input type="text" id="nombre" name="nombre" required minlength="2" maxlength="80" autocomplete="off" aria-describedby="e-editor">
+    </div>
+    <fieldset id="fs-pieza"><legend>Pieza</legend><div class="ops" id="o-pieza"></div></fieldset>
+    <fieldset><legend>Rango</legend><div class="ops" id="o-rango"></div></fieldset>
+    <fieldset><legend>Categoría</legend><div class="ops" id="o-grupo"></div></fieldset>
+    <fieldset><legend>En qué puestos aparece</legend><div class="ops" id="o-puesto"></div></fieldset>
+    <p class="error" id="e-editor" role="alert"></p>
+    <div class="pie">
+      <button type="button" class="izq" id="quitar"></button>
+      <button type="button" id="cerrar">CANCELAR</button>
+      <button type="submit" class="fuerte">GUARDAR</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="historial" aria-labelledby="t-historial" style="inline-size:min(1000px, calc(100vw - 24px))">
+  <h2 id="t-historial">Últimos 100 cambios</h2>
+  <div id="d-historial"></div>
+  <div class="pie" style="margin-block-start:14px"><button type="button" id="cerrar-historial">CERRAR</button></div>
+</dialog>
+
+<dialog id="d-clave" aria-labelledby="t-clave">
+  <form method="post" id="f-clave" novalidate>
+    <h2 id="t-clave">Cambiar contraseña</h2>
+    <p class="ayuda" id="n-clave"></p>
+    <input type="text" id="c-usuario" autocomplete="username" hidden>
+    <div class="campo"><label for="c-actual">Contraseña actual</label><input type="password" id="c-actual" name="actual" required autocomplete="current-password" aria-describedby="e-clave"></div>
+    <div class="campo"><label for="c-nueva">Contraseña nueva (8 o más)</label><input type="password" id="c-nueva" name="nueva" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="e-clave"></div>
+    <div class="campo"><label for="c-otra">Repetí la nueva</label><input type="password" id="c-otra" name="otra" required autocomplete="new-password" aria-describedby="e-clave"></div>
+    <p class="error" id="e-clave" role="alert"></p>
+    <div class="pie"><button type="button" id="cerrar-clave">CANCELAR</button><button type="submit" class="fuerte">CAMBIAR</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-usuarios" aria-labelledby="t-usuarios" style="inline-size:min(1000px, calc(100vw - 24px))">
+  <div class="barra"><h2 id="t-usuarios">Usuarios</h2><button type="button" class="fuerte der" id="nuevo-usuario">+ AGREGAR USUARIO</button></div>
+  <div id="l-usuarios"></div>
+  <div class="pie" style="margin-block-start:14px"><button type="button" id="cerrar-usuarios">CERRAR</button></div>
+</dialog>
+
+<dialog id="d-usuario" aria-labelledby="t-usuario">
+  <form method="post" id="f-usuario" novalidate autocomplete="off">
+    <h2 id="t-usuario"></h2>
+    <div class="campo"><label for="u-usuario">Usuario</label><input type="text" id="u-usuario" name="usuario" required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="a-usuario e-usuario"><span class="ayuda" id="a-usuario">Sin espacios. Ejemplo: juan.perez</span></div>
+    <div class="campo"><label for="u-nombre">Nombre y apellido</label><input type="text" id="u-nombre" name="nombre" required maxlength="120" autocomplete="off" aria-describedby="e-usuario"></div>
+    <div class="campo"><label for="u-clave" id="l-u-clave"></label><input type="password" id="u-clave" name="password" minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="a-u-clave e-usuario"><span class="ayuda" id="a-u-clave"></span></div>
+    <label class="op"><input type="checkbox" id="u-admin"> Administrador: puede crear y dar de baja usuarios</label><br>
+    <label class="op" id="l-u-activo"><input type="checkbox" id="u-activo"> Activo: puede entrar</label>
+    <p class="error" id="e-usuario" role="alert"></p>
+    <div class="pie"><button type="button" id="cerrar-usuario">CANCELAR</button><button type="submit" class="fuerte">GUARDAR</button></div>
+  </form>
+</dialog>
+
+<div id="msj" role="status"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+// Lo que viene de la base entra como texto, nunca como HTML.
+function h(tag, attrs, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null && v !== false) k === "class" ? (e.className = v) : e.setAttribute(k, v === true ? "" : v);
+  e.append(...hijos.flat().filter((x) => x != null).map((x) => (x instanceof Node ? x : String(x))));
+  return e;
+}
+const CLAVE = "door_defectos_sesion";
+let sesion = null; // solo en esta pestana: al cerrarla hay que volver a entrar
+try { sesion = JSON.parse(sessionStorage.getItem(CLAVE)); } catch (e) { sesion = null; }
+function guardarSesion(v) {
+  sesion = v;
+  try { v ? sessionStorage.setItem(CLAVE, JSON.stringify(v)) : sessionStorage.removeItem(CLAVE); } catch (e) { /* vale hasta recargar */ }
+}
+
+async function pedir(metodo, ruta, cuerpo) {
+  let r;
+  try {
+    r = await fetch("/api/eol-door/catalogo" + ruta, {
+      method: metodo,
+      headers: { Accept: "application/json", ...(cuerpo ? { "Content-Type": "application/json" } : {}), ...(sesion ? { "X-Door-Token": sesion.token } : {}) },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+    });
+  } catch (e) {
+    throw new Error("No hay conexión con el servidor. No se guardó nada.");
+  }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && sesion && ruta !== "/login") {
+    guardarSesion(null);
+    document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+    mostrar();
+    $("e-entrar").textContent = "La sesión venció: entrá de nuevo.";
+    throw new Error("La sesión venció");
+  }
+  if (r.status === 429) throw new Error("Demasiados intentos. Esperá un minuto.");
+  if (!r.ok || j.error) throw new Error(j.message || "Error " + r.status);
+  return j.data;
+}
+let tMsj;
+function aviso(texto, mal) {
+  $("msj").textContent = texto;
+  $("msj").className = mal ? "mal" : "";
+  clearTimeout(tMsj);
+  tMsj = setTimeout(() => { $("msj").textContent = ""; }, 4000);
+}
+
+// ---- Sesion
+async function mostrar() {
+  $("entrar").hidden = !!sesion;
+  $("panel").hidden = !sesion;
+  for (const id of ["salir", "ver-clave"]) $(id).hidden = !sesion;
+  $("ver-usuarios").hidden = !sesion?.admin || sesion.debe_cambiar;
+  $("quien").textContent = sesion ? sesion.nombre : "";
+  if (!sesion) return $("usuario").focus();
+  if (sesion.debe_cambiar) { $("panel").hidden = true; return abrirClave(true); }
+  await cargar();
+}
+$("entrar").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const b = e.submitter || $("entrar").querySelector("button");
+  b.disabled = true;
+  $("e-entrar").textContent = "";
+  try {
+    const d = await pedir("POST", "/login", { usuario: $("usuario").value, password: $("password").value });
+    $("password").value = "";
+    guardarSesion(d);
+    await mostrar();
+  } catch (err) {
+    $("e-entrar").textContent = err.message;
+    $("password").value = "";
+    $("password").focus();
+  } finally {
+    b.disabled = false;
+  }
+});
+$("salir").addEventListener("click", async () => {
+  try { await pedir("POST", "/salir"); } catch (e) { /* igual se sale */ }
+  guardarSesion(null);
+  mostrar();
+});
+
+// ---- Contraseña
+function abrirClave(obligada) {
+  $("f-clave").reset();
+  $("c-usuario").value = sesion.usuario;
+  $("e-clave").textContent = "";
+  $("n-clave").textContent = obligada ? "Tu contraseña es provisoria: elegí una propia para seguir." : "";
+  $("d-clave").showModal();
+  $("c-actual").focus();
+}
+$("ver-clave").addEventListener("click", () => abrirClave(false));
+$("cerrar-clave").addEventListener("click", () => $("d-clave").close());
+$("f-clave").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData($("f-clave"));
+  const mal = (t, c) => { $("e-clave").textContent = t; c.setAttribute("aria-invalid", "true"); c.focus(); };
+  if (!f.get("actual")) return mal("Escribí tu contraseña actual", $("c-actual"));
+  if (f.get("nueva").length < 8) return mal("La contraseña nueva tiene que tener 8 caracteres o más", $("c-nueva"));
+  if (f.get("nueva") !== f.get("otra")) return mal("Las dos contraseñas nuevas no coinciden", $("c-otra"));
+  const b = e.submitter;
+  if (b) b.disabled = true;
+  try {
+    await pedir("POST", "/clave", { current_password: f.get("actual"), password: f.get("nueva") });
+    guardarSesion({ ...sesion, debe_cambiar: false });
+    $("f-clave").reset();
+    $("d-clave").close();
+    aviso("Contraseña cambiada");
+    await mostrar();
+  } catch (err) {
+    $("e-clave").textContent = err.message;
+  } finally {
+    if (b) b.disabled = false;
+  }
+});
+$("f-clave").addEventListener("input", (e) => { e.target.removeAttribute("aria-invalid"); $("e-clave").textContent = ""; });
+
+// ---- Usuarios (solo administradores; el servidor lo vuelve a revisar)
+let editUsuario = null;
+function dibujarUsuarios(lista) {
+  $("l-usuarios").replaceChildren(h("div", { class: "tabla", tabindex: "0", role: "region", "aria-labelledby": "t-usuarios" }, h("table", {},
+    h("thead", {}, h("tr", {}, ["NOMBRE", "USUARIO", "PERMISO", "ESTADO", "ÚLTIMO INGRESO", ""].map((t) => h("th", { scope: "col" }, t)))),
+    h("tbody", {}, lista.map((u) => {
+      const b = h("button", { type: "button", "aria-label": "Editar usuario " + u.nombre }, "EDITAR");
+      b.addEventListener("click", () => abrirUsuario(u));
+      return h("tr", { class: u.activo ? null : "quitado" }, h("th", { scope: "row" }, u.nombre), h("td", { "data-t": "Usuario" }, u.usuario), h("td", { "data-t": "Permiso" }, u.admin ? "Administrador" : "Edita defectos"),
+        h("td", { "data-t": "Estado" }, !u.activo ? "Dado de baja" : u.debe_cambiar ? "Contraseña provisoria" : "Activo"), h("td", { "data-t": "Último ingreso" }, u.ultimo_ingreso || "nunca"), h("td", {}, b));
+    })))));
+}
+$("ver-usuarios").addEventListener("click", async () => {
+  try { dibujarUsuarios(await pedir("GET", "/usuarios")); $("d-usuarios").showModal(); } catch (e) { aviso(e.message, true); }
+});
+$("cerrar-usuarios").addEventListener("click", () => $("d-usuarios").close());
+function abrirUsuario(u) {
+  editUsuario = u;
+  $("f-usuario").reset();
+  $("e-usuario").textContent = "";
+  $("t-usuario").textContent = u ? "Editar usuario" : "Agregar usuario";
+  $("u-usuario").value = u ? u.usuario : "";
+  $("u-usuario").disabled = !!u;
+  $("u-nombre").value = u ? u.nombre : "";
+  $("u-admin").checked = !!u?.admin;
+  $("u-activo").checked = u ? u.activo : true;
+  $("l-u-activo").hidden = !u;
+  $("l-u-clave").textContent = u ? "Contraseña provisoria nueva" : "Contraseña provisoria (8 o más)";
+  $("a-u-clave").textContent = u ? "Dejala vacía para no cambiarla. Si la ponés, la persona tiene que cambiarla al entrar." : "La persona la tiene que cambiar la primera vez que entra.";
+  $("d-usuario").showModal();
+  (u ? $("u-nombre") : $("u-usuario")).focus();
+}
+$("nuevo-usuario").addEventListener("click", () => abrirUsuario(null));
+$("cerrar-usuario").addEventListener("click", () => $("d-usuario").close());
+$("f-usuario").addEventListener("input", () => { $("e-usuario").textContent = ""; });
+$("f-usuario").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const b = e.submitter, c = { nombre: $("u-nombre").value.trim(), admin: $("u-admin").checked };
+  const clave = $("u-clave").value;
+  if (b) b.disabled = true;
+  try {
+    dibujarUsuarios(editUsuario
+      ? await pedir("PUT", "/usuarios/" + editUsuario.id, { ...c, activo: $("u-activo").checked, password: clave || null })
+      : await pedir("POST", "/usuarios", { ...c, usuario: $("u-usuario").value.trim(), password: clave }));
+    $("f-usuario").reset();
+    $("d-usuario").close();
+    aviso("Usuario guardado");
+  } catch (err) {
+    $("e-usuario").textContent = err.message;
+  } finally {
+    if (b) b.disabled = false;
+  }
+});
+
+// ---- Lista
+let datos = { defectos: [], piezas: [], grupos: [], puestos: [] };
+let pieza = "PANEL";
+const nombreDe = (lista, id) => lista.find((x) => x.id === id)?.nombre || id;
+const chip = (r) => h("span", { class: "rango " + r }, r === "A" ? "A CRÍTICO" : r);
+const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+
+async function cargar() {
+  try {
+    datos = await pedir("GET", "");
+    guardarSesion({ ...sesion, ...datos.yo });
+    $("ver-usuarios").hidden = !sesion.admin;
+    $("e-panel").textContent = "";
+    const antes = $("f-puesto").value;
+    $("f-puesto").replaceChildren(h("option", { value: "" }, "Todos"), ...datos.puestos.map((p) => h("option", { value: p.id }, p.nombre)));
+    $("f-puesto").value = antes;
+    dibujar();
+  } catch (e) {
+    if (sesion) $("e-panel").textContent = e.message;
+  }
+}
+function dibujar() {
+  const puesto = $("f-puesto").value, q = norm($("buscar").value), quitados = $("ver-quitados").checked;
+  const pasa = (d) => (quitados || d.activo) && (!puesto || d.puestos.includes(puesto)) && (!q || norm(d.codigo + " " + d.nombre).includes(q));
+  $("piezas").replaceChildren(...datos.piezas.map((p) => {
+    const n = datos.defectos.filter((d) => d.pieza === p.id && pasa(d)).length;
+    const b = h("button", { type: "button", "aria-pressed": String(p.id === pieza) }, p.nombre + " (" + n + ")");
+    b.addEventListener("click", () => { pieza = p.id; dibujar(); [...$("piezas").children].find((x) => x.getAttribute("aria-pressed") === "true")?.focus(); });
+    return b;
+  }));
+  const ord = { A: 0, B: 1, C: 2 };
+  const filas = datos.defectos.filter((d) => d.pieza === pieza && pasa(d)).sort((a, b) => b.activo - a.activo || ord[a.rango] - ord[b.rango] || a.nombre.localeCompare(b.nombre));
+  if (!filas.length) return $("lista").replaceChildren(h("div", { class: "vacio" }, "No hay defectos para mostrar"));
+  $("lista").replaceChildren(h("div", { class: "tabla", tabindex: "0", role: "region", "aria-label": "Lista de defectos" }, h("table", {},
+    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "DEFECTO"), h("th", { scope: "col" }, "CÓDIGO"), h("th", { scope: "col" }, "RANGO"), h("th", { scope: "col" }, "CATEGORÍA"),
+      datos.puestos.map((p) => h("th", { scope: "col", class: "c" }, p.nombre.toUpperCase())), h("th", { scope: "col" }, ""))),
+    h("tbody", {}, filas.map((d) => {
+      const b = h("button", { type: "button", "aria-label": "Editar " + d.nombre }, "EDITAR");
+      b.addEventListener("click", () => abrir(d));
+      return h("tr", { class: d.activo ? null : "quitado" }, h("th", { scope: "row" }, d.nombre, d.activo ? null : " (quitado)"), h("td", { "data-t": "Código" }, d.codigo), h("td", { "data-t": "Rango" }, chip(d.rango)), h("td", { "data-t": "Categoría" }, nombreDe(datos.grupos, d.grupo)),
+        datos.puestos.map((p) => h("td", { class: "c", "data-t": p.nombre }, d.puestos.includes(p.id) ? h("span", { class: "si" }, "Sí") : h("span", { class: "no" }, "No"))), h("td", {}, b));
+    })))));
+}
+$("f-puesto").addEventListener("change", dibujar);
+$("buscar").addEventListener("input", dibujar);
+$("ver-quitados").addEventListener("change", dibujar);
+
+// ---- Editor
+let editando = null;
+function opciones(id, tipo, nombre, lista, marcadas, deshabilitado) {
+  $(id).replaceChildren(...lista.map((o) => {
+    const i = h("input", { type: tipo, name: nombre, value: o.id, disabled: deshabilitado, required: tipo === "radio" });
+    i.checked = marcadas.includes(o.id);
+    return h("label", { class: "op" }, i, o.nombre);
+  }));
+}
+function abrir(d) {
+  editando = d;
+  $("t-editor").textContent = d ? "Editar " + d.codigo : "Agregar defecto";
+  $("nombre").value = d ? d.nombre : "";
+  $("nombre").removeAttribute("aria-invalid");
+  $("e-editor").textContent = "";
+  opciones("o-pieza", "radio", "pieza", datos.piezas, [d ? d.pieza : pieza], !!d);
+  opciones("o-rango", "radio", "rango", [{ id: "A", nombre: "A (crítico)" }, { id: "B", nombre: "B" }, { id: "C", nombre: "C" }], [d ? d.rango : "C"]);
+  opciones("o-grupo", "radio", "grupo", datos.grupos, [d ? d.grupo : "APARIENCIA"]);
+  const puesto = $("f-puesto").value;
+  opciones("o-puesto", "checkbox", "puestos", datos.puestos, d ? d.puestos : puesto ? [puesto] : datos.puestos.map((p) => p.id));
+  $("quitar").hidden = !d;
+  $("quitar").textContent = d?.activo ? "QUITAR DE LA LISTA" : "VOLVER A PONER";
+  $("editor").showModal();
+  $("nombre").focus();
+}
+async function guardar(activo) {
+  const f = new FormData($("f-editor"));
+  const cuerpo = { nombre: f.get("nombre").trim(), rango: f.get("rango"), grupo: f.get("grupo"), puestos: f.getAll("puestos") };
+  const mal = (t, campo) => { $("e-editor").textContent = t; campo.setAttribute("aria-invalid", "true"); campo.focus(); };
+  if (cuerpo.nombre.length < 2) return mal("Escribí el nombre del defecto", $("nombre"));
+  if (!cuerpo.puestos.length) return mal("Elegí al menos un puesto", $("o-puesto").querySelector("input"));
+  const bs = [...$("f-editor").querySelectorAll("button")];
+  bs.forEach((b) => { b.disabled = true; });
+  try {
+    const d = editando
+      ? await pedir("PUT", "/" + editando.id, { ...cuerpo, activo, version: editando.version })
+      : await pedir("POST", "", { ...cuerpo, pieza: f.get("pieza") });
+    pieza = d.pieza;
+    $("editor").close();
+    await cargar();
+    aviso(!d.activo ? "Quitado: " + d.nombre : "Guardado: " + d.nombre);
+  } catch (e) {
+    $("e-editor").textContent = e.message;
+  } finally {
+    bs.forEach((b) => { b.disabled = false; });
+  }
+}
+$("f-editor").addEventListener("submit", (e) => { e.preventDefault(); guardar(editando ? editando.activo : true); });
+$("f-editor").addEventListener("input", (e) => { e.target.removeAttribute("aria-invalid"); $("e-editor").textContent = ""; });
+$("quitar").addEventListener("click", () => guardar(!editando.activo));
+$("cerrar").addEventListener("click", () => $("editor").close());
+$("agregar").addEventListener("click", () => abrir(null));
+
+// ---- Historial
+function detalle(l) {
+  if (!l.antes) return "Rango " + l.despues.rango + " · " + nombreDe(datos.grupos, l.despues.grupo) + " · " + l.despues.puestos.map((p) => nombreDe(datos.puestos, p)).join(", ");
+  const c = [];
+  if (l.antes.nombre !== l.despues.nombre) c.push("Nombre: " + l.antes.nombre + " → " + l.despues.nombre);
+  if (l.antes.rango !== l.despues.rango) c.push("Rango: " + l.antes.rango + " → " + l.despues.rango);
+  if (l.antes.grupo !== l.despues.grupo) c.push("Categoría: " + nombreDe(datos.grupos, l.antes.grupo) + " → " + nombreDe(datos.grupos, l.despues.grupo));
+  if (String(l.antes.puestos) !== String(l.despues.puestos)) c.push("Puestos: " + l.antes.puestos.map((p) => nombreDe(datos.puestos, p)).join(", ") + " → " + l.despues.puestos.map((p) => nombreDe(datos.puestos, p)).join(", "));
+  return c.join(" · ") || "-";
+}
+$("ver-historial").addEventListener("click", async () => {
+  try {
+    const ls = await pedir("GET", "/historial");
+    $("d-historial").replaceChildren(ls.length ? h("div", { class: "tabla", tabindex: "0", role: "region", "aria-labelledby": "t-historial" }, h("table", {},
+      h("thead", {}, h("tr", {}, ["FECHA", "QUIÉN", "QUÉ HIZO", "DEFECTO", "DETALLE"].map((t) => h("th", { scope: "col" }, t)))),
+      h("tbody", {}, ls.map((l) => h("tr", {}, h("td", { "data-t": "Fecha" }, l.fecha), h("td", { "data-t": "Quién" }, l.usuario || "-"), h("td", { "data-t": "Qué hizo" }, l.accion), h("td", { "data-t": "Defecto" }, l.pieza + " · " + l.codigo + " " + l.nombre), h("td", { "data-t": "Detalle" }, detalle(l))))))) : h("div", { class: "vacio" }, "Todavía no hay cambios"));
+    $("historial").showModal();
+  } catch (e) {
+    aviso(e.message, true);
+  }
+});
+$("cerrar-historial").addEventListener("click", () => $("historial").close());
+mostrar();
+</script>
+</body>
+</html>

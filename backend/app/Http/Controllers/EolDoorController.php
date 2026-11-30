@@ -662,8 +662,16 @@ class EolDoorController extends Controller
      * Catalogo de defectos de door trims por pieza (PANEL, ARM REST con/sin cover,
      * GARNISH). Sale de la planilla de Calidad via importar-defectos-doortrim.php.
      */
-    public function defectos(): JsonResponse
+    public function defectos(Request $request): JsonResponse
     {
+        // Lista editable desde /defectos; sin la tabla (migracion sin correr), el archivo.
+        if (\App\Services\DoorCatalogoService::instalado()) {
+            $puesto = $request->query('puesto');
+            return response()->json([
+                'data'  => \App\Services\DoorCatalogoService::paraApp(is_string($puesto) ? strtoupper(trim($puesto)) : null),
+                'error' => false,
+            ]);
+        }
         $ruta = resource_path('data/defectos-doortrim.json');
         $catalogo = is_file($ruta) ? json_decode((string) file_get_contents($ruta), true) : null;
         if (!is_array($catalogo) || empty($catalogo['piezas'])) {

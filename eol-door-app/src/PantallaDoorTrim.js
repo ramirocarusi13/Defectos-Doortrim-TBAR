@@ -125,8 +125,9 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     focusTimer.current = setTimeout(() => qrRef.current?.focus(), delay);
   };
 
+  const puestoDefectos = escaneo ? "ESCANEO" : getPuestoMain();
   const cargarCatalogo = async () => {
-    const r = await getDefectosDoorTrim();
+    const r = await getDefectosDoorTrim(puestoDefectos);
     if (r?.data?.piezas?.length) {
       setCatalogo(r.data);
       setErrorCatalogo(null);
@@ -147,6 +148,36 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
   useEffect(() => {
     if (configProp) setConfig(configProp);
   }, [configProp]);
+
+  // Lista de defectos en vivo: lo que Calidad cambia en la pagina /defectos aparece
+  // solo, sin reinstalar ni reiniciar. Si hay una pieza abierta se le actualiza la
+  // lista; las marcas que ya estan puestas no se tocan.
+  const versionCatalogo = useRef(null);
+  versionCatalogo.current = catalogo?.version || null;
+  useEffect(() => {
+    let activo = true;
+    const revisar = async () => {
+      const r = await getDefectosDoorTrim(puestoDefectos);
+      const nuevo = r?.data;
+      if (!activo || r?.error || !nuevo?.piezas?.length || !nuevo.version || nuevo.version === versionCatalogo.current) return;
+      setCatalogo(nuevo);
+      setErrorCatalogo(null);
+      setPieza((p) => {
+        const act = p && nuevo.piezas.find((x) => x.id === p.id);
+        return act ? { ...act, nombre: p.nombre } : p;
+      });
+      // Un defecto elegido que se quito o cambio no puede seguir elegido.
+      setFallaSel((f) => {
+        if (!f) return f;
+        return nuevo.piezas.flatMap((x) => x.defectos).find((x) => x.id === f.id) || null;
+      });
+    };
+    const t = setInterval(revisar, 10000);
+    return () => {
+      activo = false;
+      clearInterval(t);
+    };
+  }, [puestoDefectos]);
 
   // Refresco en vivo de la config (fotos/modelos) sin reinstalar el APK.
   const configVersionRef = useRef(null);
@@ -350,7 +381,10 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     const cat = catalogo || (await cargarCatalogo());
     const candidatas = piezasPara(cat, d.familia);
     // Panel o garnish: ya se sabe la pieza, se pasa directo a marcar el defecto.
-    if (candidatas.length === 1) elegirPieza(d.sd === "ORN" ? { ...candidatas[0], nombre: "ORNAMENTO" } : candidatas[0]);
+    // El ornamento tiene su propia lista; si el servidor no la manda, la del panel.
+    const orn = d.sd === "ORN" ? (cat?.piezas || []).find((p) => p.id === "ORNAMENTO") || { ...candidatas[0], nombre: "ORNAMENTO" } : null;
+    if (orn) elegirPieza(orn);
+    else if (candidatas.length === 1) elegirPieza(candidatas[0]);
     else setStep(STEP_PIEZA);
   };
 
@@ -475,7 +509,8 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     setGuardando(true);
     const res = await marcarRetrabajo({
       qr: setInfo?.qr,
-      tipo_pieza: pieza?.tipo_pieza,
+      // El ornamento se guarda como PANEL (el servidor no tiene ese tipo de pieza).
+      tipo_pieza: pieza?.tipo_pieza === "ORNAMENTO" ? "PANEL" : pieza?.tipo_pieza,
       circles,
       modelo: setInfo?.modelo,
       lado: setInfo?.lado,

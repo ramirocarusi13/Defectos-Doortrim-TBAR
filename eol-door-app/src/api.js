@@ -271,8 +271,9 @@ export function crearDoor(payload) {
 //             puesto_id, puesto_nombre, client_uuid }
 // Catalogo de defectos de door trim por pieza (PANEL, ARM REST con/sin cover,
 // GARNISH): { grupos: [{id,nombre,color}], piezas: [{id,tipo_pieza,nombre,defectos:[...]}] }.
-export function getDefectosDoorTrim() {
-  return get("eol-door/defectos");
+// puesto: solo los defectos de ese puesto (se eligen en la pagina /defectos).
+export function getDefectosDoorTrim(puesto) {
+  return get(puesto ? `eol-door/defectos?puesto=${encodeURIComponent(puesto)}` : "eol-door/defectos");
 }
 
 // Calidad manda el defecto a RETRABAJO en vez de cambiar la pieza: queda

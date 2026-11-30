@@ -24,3 +24,12 @@ Route::get('/reportes', function () {
         'Cache-Control' => 'no-cache',
     ]);
 });
+
+// Lista de defectos de door trim por pieza y puesto (usuario y contrasena).
+Route::get('/defectos', function () {
+    return response()->file(resource_path('reportes/defectos.html'), [
+        'Content-Type'  => 'text/html; charset=utf-8',
+        'Cache-Control' => 'no-cache',
+        'X-Frame-Options' => 'DENY',
+    ]);
+});

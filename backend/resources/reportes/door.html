@@ -53,7 +53,7 @@
   .barras i { block-size: 16px; min-inline-size: 2px; border-radius: 0 4px 4px 0; background: var(--acento); }
   .barras b { font-size: 12px; }
   .rango { display: inline-block; white-space: nowrap; min-inline-size: 20px; text-align: center; border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #334155; }
-  .rango.A { background: #dc2626; color: #fff; } .rango.B { background: #c2410c; color: #fff; }
+  .rango.A { background: #dc2626; color: #fff; } 
   .tabla { overflow: auto; max-block-size: min(620px, 80vh); border: 1px solid var(--linea); border-radius: 6px; }
   table { border-collapse: separate; border-spacing: 0; inline-size: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
   thead { position: sticky; inset-block-start: 0; z-index: 2; }
@@ -124,7 +124,7 @@
   <section class="kpis" id="kpis" aria-label="Resumen"></section>
   <section class="tarjeta"><h2>DEFECTOS POR DÍA</h2><div id="g-dia"></div></section>
   <div class="dos">
-    <section class="tarjeta"><h2>QUÉ DEFECTO (TOP 12, los más graves primero)</h2><div id="g-defecto"></div></section>
+    <section class="tarjeta"><h2>QUÉ DEFECTO (TOP 12, críticos primero)</h2><div id="g-defecto"></div></section>
     <section class="tarjeta"><h2>POR MODELO (TOP 12)</h2><div id="g-modelo"></div></section>
   </div>
   <div class="tres">
@@ -135,9 +135,9 @@
     <section class="tarjeta"><h2>POR CARA DE LA PIEZA (TOP 8)</h2><div id="g-vista"></div></section>
     <section class="tarjeta"><h2>POR HORA DEL DÍA</h2><div id="g-hora"></div></section>
   </div>
-  <section class="tarjeta"><h2>TOP 3 DEFECTOS POR PIEZA (los más graves primero)</h2><div class="tres" id="top3"></div></section>
+  <section class="tarjeta"><h2>TOP 3 DEFECTOS POR PIEZA (críticos primero)</h2><div class="tres" id="top3"></div></section>
   <section class="tarjeta larga"><h2 id="t-modelo">DEFECTOS POR MODELO Y DÍA</h2><div id="m-modelo"></div></section>
-  <section class="tarjeta larga"><h2 id="t-defecto">TIPO DE DEFECTO POR DÍA (los más graves primero)</h2><div id="m-defecto"></div></section>
+  <section class="tarjeta larga"><h2 id="t-defecto">TIPO DE DEFECTO POR DÍA (críticos primero)</h2><div id="m-defecto"></div></section>
   <section class="tarjeta larga">
     <div class="tapa"><h2 id="t-detalle">DETALLE</h2><span class="nota" id="n-detalle"></span></div>
     <div id="detalle"></div>
@@ -196,11 +196,11 @@ function contar(xs, clave) {
   for (const x of xs) { const k = clave(x); m.set(k, (m.get(k) || 0) + x.cantidad); }
   return [...m].map(([nombre, n]) => ({ nombre, n })).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre));
 }
-// Los mas graves SIEMPRE primero, aunque sean menos: A, despues B, despues C; dentro
-// de cada rango, por cantidad. Un mismo defecto con dos rangos va en dos renglones.
-const gravedad = (r) => ({ A: 0, B: 1 })[r] ?? 2;
+// Los criticos (rango A) SIEMPRE primero, aunque sean menos; el resto (B y C) por
+// cantidad. Un mismo defecto con dos rangos va en dos renglones.
+const gravedad = (r) => (r === "A" ? 0 : 1);
 const claveDefecto = (x) => (["A", "B"].includes(x.rango) ? x.rango : "C") + "|" + x.defecto;
-const COLOR_RANGO = { A: "#dc2626", B: "#c2410c", C: "var(--acento)" };
+const COLOR_RANGO = { A: "#dc2626", B: "var(--acento)", C: "var(--acento)" };
 const contarDefectos = (xs) => contar(xs, claveDefecto)
   .map((t) => ({ nombre: t.nombre.slice(2), n: t.n, rango: t.nombre[0], color: COLOR_RANGO[t.nombre[0]] }))
   .sort((a, b) => gravedad(a.rango) - gravedad(b.rango) || b.n - a.n || a.nombre.localeCompare(b.nombre));
@@ -326,7 +326,6 @@ function dibujar() {
   const nRango = (r) => suma(filas.filter((x) => x.rango === r));
   const k = [
     ["CRÍTICOS (RANGO A)", nRango("A"), "#dc2626", ""],
-    ["RANGO B", nRango("B"), "#c2410c", ""],
     ["TOTAL DEFECTOS", total, "#64748b", delta],
     ["PIEZAS CON DEFECTO", new Set(filas.map((x) => x.qr)).size, "#2a78d6", ""],
     ["PENDIENTES", nEst("PENDIENTE"), "#ea580c", ""],

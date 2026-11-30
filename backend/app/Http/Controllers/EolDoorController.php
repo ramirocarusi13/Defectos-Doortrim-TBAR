@@ -739,9 +739,11 @@ class EolDoorController extends Controller
     }
 
     /**
-     * Datos de la pagina /reportes (solo lectura): los defectos flujo=DOOR del rango
-     * (?desde=&hasta= Y-m-d, por marcado_at) y cuantos hubo en el periodo anterior de
-     * igual largo. La pagina filtra y agrupa. El modelo sale del QR (lo que dice la
+     * Datos de las paginas /reportes y /reportes-armrest (solo lectura): los defectos
+     * flujo=DOOR del rango de JORNADAS (?desde=&hasta= Y-m-d: cada una empieza con el
+     * primer turno, door.turnos) y cuantos hubo en el periodo anterior de igual largo.
+     * ?reporte=armrest: lo que carga el celular (puesto DOOR ESCANEO); si no, lo de las
+     * tablets. La pagina filtra y agrupa. El modelo sale del QR (lo que dice la
      * etiqueta: D3H FR LH), no del modelo de la foto.
      */
     public function reporte(Request $request): JsonResponse
@@ -749,13 +751,20 @@ class EolDoorController extends Controller
         $data = $request->validate([
             'desde' => 'nullable|date_format:Y-m-d',
             'hasta' => 'nullable|date_format:Y-m-d|after_or_equal:desde',
+            'reporte' => 'nullable|in:doortrim,armrest',
         ]);
-        $desde = !empty($data['desde']) ? \Carbon\Carbon::parse($data['desde'])->startOfDay() : null;
-        $hasta = !empty($data['hasta']) ? \Carbon\Carbon::parse($data['hasta'])->startOfDay()->addDay() : null;
+        $turnos = array_values((array) config('door.turnos'));
+        $inicio = (int) $turnos[0]['desde'];
+        $desde = !empty($data['desde']) ? \Carbon\Carbon::parse($data['desde'])->startOfDay()->addHours($inicio) : null;
+        $hasta = !empty($data['hasta']) ? \Carbon\Carbon::parse($data['hasta'])->startOfDay()->addDay()->addHours($inicio) : null;
         $max = 20000;
+        $delReporte = fn ($q) => ($data['reporte'] ?? 'doortrim') === 'armrest'
+            ? $q->where('puesto_nombre', 'DOOR ESCANEO')
+            : $q->where(fn ($w) => $w->whereNull('puesto_nombre')->orWhere('puesto_nombre', '<>', 'DOOR ESCANEO'));
 
         $filas = EolDefecto::query()
             ->where('flujo', 'DOOR')
+            ->tap($delReporte)
             ->when($desde, fn ($q) => $q->where('marcado_at', '>=', $desde))
             ->when($hasta, fn ($q) => $q->where('marcado_at', '<', $hasta))
             ->orderByDesc('marcado_at')
@@ -769,13 +778,23 @@ class EolDoorController extends Controller
             $dias = (int) round($desde->diffInDays($hasta));
             $anterior = EolDefecto::query()
                 ->where('flujo', 'DOOR')
+                ->tap($delReporte)
                 ->where('marcado_at', '>=', $desde->copy()->subDays($dias))
                 ->where('marcado_at', '<', $desde)
                 ->count();
         }
 
         $piezas = ['PANEL' => 'PANEL', 'ARM_REST' => 'ARM REST', 'GARNISH' => 'GARNISH'];
-        $defectos = $filas->take($max)->map(function ($d) use ($piezas) {
+        $turnoDe = function (int $hora) use ($turnos) {
+            $id = end($turnos)['id'];
+            foreach ($turnos as $t) {
+                if ($hora >= (int) $t['desde']) {
+                    $id = $t['id'];
+                }
+            }
+            return $id;
+        };
+        $defectos = $filas->take($max)->map(function ($d) use ($piezas, $turnoDe, $inicio) {
             $qr = strtoupper((string) $d->qr);
             $ornamento = str_starts_with((string) $d->codigo, 'NP ORN');
             $modelo = preg_match('/(?:^|[|;\s])([A-Z][A-Z0-9]{1,4})[|;\s]+(FR|RR)[|;\s]+(LH|RH)/', $qr, $m)
@@ -785,6 +804,8 @@ class EolDoorController extends Controller
                 'id'       => (int) $d->id,
                 'qr'       => $d->qr,
                 'fecha'    => optional($d->marcado_at)->format('Y-m-d H:i'),
+                'dia'      => $d->marcado_at?->copy()->subHours($inicio)->format('Y-m-d'),
+                'turno'    => $d->marcado_at ? $turnoDe((int) $d->marcado_at->format('G')) : null,
                 'codigo'   => $d->falla_codigo,
                 'defecto'  => $d->falla_nombre ?: 'SIN DEFINIR',
                 'rango'    => $d->caracteristica,
@@ -805,6 +826,8 @@ class EolDoorController extends Controller
                 'defectos'    => $defectos,
                 'anterior'    => $anterior,
                 'truncado'    => $truncado,
+                'turnos'      => $turnos,
+                'jornada'     => now()->subHours($inicio)->format('Y-m-d'),
                 'actualizado' => now()->format('Y-m-d H:i:s'),
             ],
             'error' => false,

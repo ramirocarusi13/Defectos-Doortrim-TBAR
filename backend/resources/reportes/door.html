@@ -15,8 +15,8 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--fondo); color: var(--tinta); font: 14px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
   main { max-inline-size: 1700px; margin-inline: auto; padding: 12px 16px 40px; }
-  header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; background: var(--marca); border-radius: 6px; padding: 8px 12px; }
-  header img { justify-self: start; block-size: 46px; background: #fff; border-radius: 6px; padding: 5px 12px; object-fit: contain; }
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; background: var(--marca); border-radius: 6px; padding: 8px 12px; }
+  header img { justify-self: start; max-inline-size: 100%; object-fit: contain; block-size: 46px; background: #fff; border-radius: 6px; padding: 5px 12px; object-fit: contain; }
   h1 { margin: 0; color: #fff; text-align: center; font-size: clamp(20px, 3vw, 36px); letter-spacing: .03em; text-wrap: balance; }
   header time { color: #fed7aa; font-size: 12px; text-align: right; min-inline-size: 110px; }
   .tarjeta { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); padding: 12px; margin-block-start: 12px; min-inline-size: 0; }
@@ -28,6 +28,8 @@
   button { font-weight: 600; cursor: pointer; }
   button:hover { border-color: #f97316; background: var(--marca-suave); }
   button[aria-pressed="true"] { background: #ffedd5; border-color: #f97316; color: var(--marca); }
+  a.boton { display: inline-flex; align-items: center; min-block-size: 36px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; color: var(--marca); font-weight: 600; text-decoration: none; background: var(--marca-suave); }
+  a.boton:hover { border-color: #f97316; }
   button.fuerte { background: var(--oscuro); color: #fff; border-color: var(--oscuro); }
   :focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
   #aviso { margin-block-start: 12px; padding: 10px 12px; border-radius: 6px; font-weight: 600; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
@@ -90,7 +92,7 @@
 <main>
   <header>
     <img src="/logo-tbar.png" alt="TBAR">
-    <h1>REPORTE DE DEFECTOS DOOR TRIM</h1>
+    <h1 id="titulo">REPORTE DE DEFECTOS DOOR TRIM</h1>
     <time id="actualizado"></time>
   </header>
 
@@ -105,6 +107,9 @@
         <button type="button" data-dias="0">TODO</button>
       </div>
     </div>
+    <div class="grupo">TURNO
+      <div class="botones" id="turnos"></div>
+    </div>
     <label>DESDE <input type="date" id="desde"></label>
     <label>HASTA <input type="date" id="hasta"></label>
     <label>PIEZA <select id="f-pieza" data-campo="pieza"></select></label>
@@ -116,6 +121,7 @@
       <button type="button" id="limpiar">LIMPIAR</button>
       <button type="button" id="excel">EXCEL</button>
       <button type="button" id="imprimir" class="fuerte">IMPRIMIR / PDF</button>
+      <a class="boton" id="otro"></a>
     </div>
   </form>
 
@@ -128,6 +134,7 @@
     <section class="tarjeta"><h2>POR MODELO (TOP 12)</h2><div id="g-modelo"></div></section>
   </div>
   <div class="tres">
+    <section class="tarjeta"><h2>POR TURNO</h2><div id="g-turno"></div></section>
     <section class="tarjeta"><h2>POR PIEZA</h2><div id="g-pieza"></div></section>
     <section class="tarjeta"><h2>POR ESTADO</h2><div id="g-estado"></div></section>
     <section class="tarjeta"><h2>QUIÉN LO CARGÓ</h2><div id="g-cargo"></div></section>
@@ -152,6 +159,8 @@ const fmt = (n) => Number(n || 0).toLocaleString("es-AR");
 const p2 = (n) => String(n).padStart(2, "0");
 const iso = (d) => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
 const hoy = () => iso(new Date());
+// La jornada actual: antes de que empiece el primer turno sigue siendo la de ayer.
+const jornada = () => { const d = new Date(); d.setHours(d.getHours() - (datos.turnos[0]?.desde ?? 6)); return iso(d); };
 const sumar = (s, n) => { const [a, m, d] = s.split("-").map(Number); return iso(new Date(a, m - 1, d + n)); };
 const ddmm = (s) => s.slice(8, 10) + "/" + s.slice(5, 7);
 const PIEZAS = ["PANEL", "ARM REST", "GARNISH", "ORNAMENTO"];
@@ -187,8 +196,24 @@ function conGlobo(el, texto) {
   el.addEventListener("pointerleave", () => { globo.hidden = true; });
 }
 
+// ---- Que reporte es
+const REPORTE = location.pathname.replace(/\/+$/, "").endsWith("/reportes-armrest") ? "armrest" : "doortrim";
+const TITULO = REPORTE === "armrest" ? "REPORTE DE DEFECTOS ARMREST / ORNAMENTO" : "REPORTE DE DEFECTOS DOOR TRIM";
+$("titulo").textContent = TITULO;
+document.title = REPORTE === "armrest" ? "Reportes Armrest / Ornamento" : "Reportes Door Trim";
+$("otro").textContent = REPORTE === "armrest" ? "VER DOOR TRIM" : "VER ARMREST / ORNAMENTO";
+$("otro").href = REPORTE === "armrest" ? "/reportes" : "/reportes-armrest";
+
 // ---- Datos
-let datos = { defectos: [], anterior: null };
+let datos = { defectos: [], anterior: null, turnos: [] };
+let turno = ""; // "" = los tres
+const p2h = (n) => p2(n % 24) + ":00";
+const nombreTurno = (id) => datos.turnos.find((t) => t.id === id)?.nombre || "Sin turno";
+const horario = (i) => p2h(datos.turnos[i].desde) + " a " + p2h(datos.turnos[(i + 1) % datos.turnos.length].desde);
+function dibujarTurnos() {
+  const b = (id, txt, tit) => { const x = h("button", { type: "button", "aria-pressed": String(turno === id), title: tit, "data-turno": id }, txt); x.addEventListener("click", () => { turno = id; dibujarTurnos(); dibujar(); $("turnos").querySelector('[aria-pressed="true"]')?.focus(); }); return x; };
+  $("turnos").replaceChildren(b("", "TODOS", "Los tres turnos"), ...datos.turnos.map((t, i) => b(t.id, t.nombre.toUpperCase(), horario(i))));
+}
 let filas = [];
 const suma = (xs) => xs.reduce((a, x) => a + x.cantidad, 0);
 function contar(xs, clave) {
@@ -207,9 +232,10 @@ const contarDefectos = (xs) => contar(xs, claveDefecto)
 const rangoChip = (r) => (r ? h("span", { class: "rango " + r, title: r === "A" ? "Rango A: crítico" : "Rango " + r }, r === "A" ? "A CRÍTICO" : r) : "-");
 function listaDias() {
   let d = $("desde").value, a = $("hasta").value;
-  const fs = filas.map((x) => (x.fecha || "").slice(0, 10)).filter(Boolean).sort();
-  if (!d) d = fs[0] || hoy();
-  if (!a) a = fs.at(-1) && fs.at(-1) > hoy() ? fs.at(-1) : hoy();
+  const fs = filas.map((x) => x.dia).filter(Boolean).sort();
+  const j = jornada();
+  if (!d) d = fs[0] || j;
+  if (!a) a = fs.at(-1) && fs.at(-1) > j ? fs.at(-1) : j;
   const out = [];
   for (let x = d; x <= a && out.length < 1000; x = sumar(x, 1)) out.push(x);
   return out;
@@ -283,11 +309,11 @@ function matriz(id, idTitulo, encabezado, clave, dias, conRango) {
   const cont = $(id);
   if (!filas.length) return cont.replaceChildren(vacio());
   // Solo los dias con defectos cuando el rango es largo, para que se pueda leer.
-  const conDatos = new Set(filas.map((x) => x.fecha.slice(0, 10)));
+  const conDatos = new Set(filas.map((x) => x.dia));
   const cols = dias.length > 31 ? dias.filter((d) => conDatos.has(d)) : dias;
   const m = new Map();
   for (const x of filas) {
-    const k = clave(x), d = x.fecha.slice(0, 10);
+    const k = clave(x), d = x.dia;
     if (!m.has(k)) m.set(k, { total: 0, dia: {} });
     const r = m.get(k);
     r.total += x.cantidad;
@@ -304,13 +330,13 @@ function matriz(id, idTitulo, encabezado, clave, dias, conRango) {
   const t = h("table", { class: "matriz" },
     h("thead", {}, h("tr", {}, h("th", { scope: "col" }, encabezado), cols.map((d) => h("th", { scope: "col" }, ddmm(d))), h("th", { scope: "col" }, "TOTAL"))),
     h("tbody", {}, rows.map(([k, r]) => h("tr", {}, h("th", { scope: "row" }, conRango ? [rangoChip(k[0]), " ", k.slice(2)] : k), cols.map((d) => celda(r.dia[d] || 0)), h("td", { class: "total" }, fmt(r.total))))),
-    h("tfoot", {}, h("tr", {}, h("th", { scope: "row" }, "TOTAL DÍA"), cols.map((d) => h("td", {}, fmt(suma(filas.filter((x) => x.fecha.startsWith(d)))))), h("td", {}, fmt(suma(filas))))));
+    h("tfoot", {}, h("tr", {}, h("th", { scope: "row" }, "TOTAL DÍA"), cols.map((d) => h("td", {}, fmt(suma(filas.filter((x) => x.dia === d))))), h("td", {}, fmt(suma(filas))))));
   cont.replaceChildren(region(idTitulo, t));
 }
 
 function dibujar() {
   const sel = [...document.querySelectorAll("select[data-campo]")].filter((x) => x.value);
-  filas = datos.defectos.filter((x) => x.fecha && sel.every((f) => x[f.dataset.campo] === f.value));
+  filas = datos.defectos.filter((x) => x.fecha && (!turno || x.turno === turno) && sel.every((f) => x[f.dataset.campo] === f.value));
   // Ya vienen del mas nuevo al mas viejo; el orden por gravedad conserva eso adentro.
   filas.sort((a, b) => gravedad(a.rango) - gravedad(b.rango));
   const dias = listaDias(), total = suma(filas);
@@ -318,11 +344,11 @@ function dibujar() {
   // KPIs. La comparacion solo vale sin otros filtros: el servidor cuenta todo el periodo.
   const nEst = (...e) => suma(filas.filter((x) => e.includes(x.estado)));
   let delta = "";
-  if (datos.anterior != null && !sel.length) {
+  if (datos.anterior != null && !sel.length && !turno) {
     const dif = filas.length - datos.anterior;
     delta = datos.anterior ? (dif <= 0 ? "▼ " : "▲ ") + Math.abs(Math.round((dif / datos.anterior) * 100)) + "% vs. período anterior (" + fmt(datos.anterior) + ")" : "período anterior: 0";
   }
-  const activos = new Set(filas.map((x) => x.fecha.slice(0, 10))).size;
+  const activos = new Set(filas.map((x) => x.dia)).size;
   const nRango = (r) => suma(filas.filter((x) => x.rango === r));
   const k = [
     ["CRÍTICOS (RANGO A)", nRango("A"), "#dc2626", ""],
@@ -339,20 +365,24 @@ function dibujar() {
   const presentes = new Set(filas.map((x) => x.pieza));
   const series = [...PIEZAS, ...[...presentes].filter((p) => !PIEZAS.includes(p))].filter((p) => presentes.has(p)).map((p) => ({ nombre: p, color: colorPieza(p) }));
   const pd = {};
-  for (const x of filas) { const c = x.fecha.slice(0, 10) + "|" + x.pieza; pd[c] = (pd[c] || 0) + x.cantidad; }
+  for (const x of filas) { const c = x.dia + "|" + x.pieza; pd[c] = (pd[c] || 0) + x.cantidad; }
   const val = (i, p) => pd[dias[i] + "|" + p] || 0;
   columnas("g-dia", dias.map(ddmm), series, val, 280, (i, t, vivos) => ddmm(dias[i]) + " · " + fmt(t) + " defectos" + vivos.map((x) => "\n" + x.nombre + ": " + fmt(val(i, x.nombre))).join(""));
 
   barras("g-defecto", contarDefectos(filas), 12);
   barras("g-modelo", contar(filas, (x) => x.modelo), 12);
+  // En el orden del dia y con los tres siempre, aunque alguno este en cero.
+  barras("g-turno", filas.length ? datos.turnos.map((t, i) => ({ nombre: t.nombre + " (" + horario(i) + ")", n: suma(filas.filter((x) => x.turno === t.id)) })) : [], 6);
   barras("g-pieza", contar(filas, (x) => x.pieza), 8, colorPieza);
   barras("g-estado", contar(filas, (x) => x.estado), 8);
   barras("g-cargo", contar(filas, (x) => x.cargo), 10);
   barras("g-puesto", contar(filas, (x) => x.puesto), 10);
   barras("g-vista", contar(filas, (x) => x.vista || "SIN FOTO"), 8);
+  const ini = datos.turnos[0]?.desde ?? 6;
   const horas = Array.from({ length: 24 }, () => 0);
-  for (const x of filas) horas[+x.fecha.slice(11, 13)] += x.cantidad;
-  columnas("g-hora", horas.map((_, i) => p2(i)), [{ nombre: "Defectos", color: "var(--acento)" }], (i) => horas[i], 200, (i, t) => p2(i) + ":00 a " + p2(i) + ":59\n" + fmt(t) + " defectos");
+  for (const x of filas) horas[(+x.fecha.slice(11, 13) - ini + 24) % 24] += x.cantidad;
+  const hh = (i) => p2((i + ini) % 24);
+  columnas("g-hora", horas.map((_, i) => hh(i)), [{ nombre: "Defectos", color: "var(--acento)" }], (i) => horas[i], 200, (i, t) => hh(i) + ":00 a " + hh(i) + ":59\n" + fmt(t) + " defectos");
 
   // Top 3 por pieza
   $("top3").replaceChildren(...(series.length ? series.map(({ nombre }) => {
@@ -369,14 +399,14 @@ function dibujar() {
   const tope = 500;
   $("n-detalle").textContent = filas.length > tope ? "Se muestran los últimos " + tope + " de " + fmt(filas.length) + ". En EXCEL van todos." : fmt(filas.length) + " registro(s)";
   $("detalle").replaceChildren(filas.length ? region("t-detalle", h("table", {},
-    h("thead", {}, h("tr", {}, ["FECHA", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
+    h("thead", {}, h("tr", {}, ["FECHA", "TURNO", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
     h("tbody", {}, filas.slice(0, tope).map((x) => h("tr", {},
-      h("td", {}, ddmm(x.fecha) + "/" + x.fecha.slice(0, 4) + " " + x.fecha.slice(11)), h("td", {}, x.pieza), h("td", {}, x.modelo),
+      h("td", {}, ddmm(x.fecha) + "/" + x.fecha.slice(0, 4) + " " + x.fecha.slice(11)), h("td", {}, nombreTurno(x.turno)), h("td", {}, x.pieza), h("td", {}, x.modelo),
       h("td", {}, (x.codigo ? x.codigo + " - " : "") + x.defecto), h("td", {}, rangoChip(x.rango)), h("td", {}, x.vista || "-"), h("td", {}, x.qr || "-"),
       h("td", {}, x.cargo), h("td", {}, x.puesto), h("td", {}, x.estado), h("td", {}, x.reparado || "-"), h("td", {}, x.valido || "-")))))) : vacio());
 
   const d = $("desde").value, a = $("hasta").value;
-  $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + sel.map((f) => " · " + f.dataset.campo.toUpperCase() + ": " + f.value).join("");
+  $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreTurno(turno) : "Todos") + " (la noche cuenta en el día en que empezó)" + sel.map((f) => " · " + f.dataset.campo.toUpperCase() + ": " + f.value).join("");
 }
 
 // ---- Filtros
@@ -391,7 +421,7 @@ function llenarSelects() {
 }
 let pedido = 0;
 async function cargar() {
-  const n = ++pedido, q = new URLSearchParams();
+  const n = ++pedido, q = new URLSearchParams({ reporte: REPORTE });
   if ($("desde").value) q.set("desde", $("desde").value);
   if ($("hasta").value) q.set("hasta", $("hasta").value);
   try {
@@ -404,6 +434,7 @@ async function cargar() {
     $("aviso").hidden = !datos.truncado;
     $("aviso").textContent = datos.truncado ? "Hay demasiados defectos en el período: se muestran los últimos 20.000. Elegí un rango más corto." : "";
     llenarSelects();
+    dibujarTurnos();
     dibujar();
   } catch (e) {
     if (n !== pedido) return;
@@ -412,7 +443,7 @@ async function cargar() {
   }
 }
 function ponerDias(v) {
-  const h0 = hoy();
+  const h0 = jornada();
   $("hasta").value = v === "0" ? "" : h0;
   $("desde").value = v === "0" ? "" : v === "mes" ? h0.slice(0, 8) + "01" : sumar(h0, 1 - Number(v));
   for (const b of $("dias").children) b.setAttribute("aria-pressed", String(b.dataset.dias === v));
@@ -426,15 +457,15 @@ for (const id of ["desde", "hasta"]) $(id).addEventListener("change", () => {
 });
 for (const f of document.querySelectorAll("select[data-campo]")) f.addEventListener("change", dibujar);
 $("filtros").addEventListener("submit", (e) => e.preventDefault());
-$("limpiar").addEventListener("click", () => { for (const f of document.querySelectorAll("select[data-campo]")) f.value = ""; ponerDias("30"); });
+$("limpiar").addEventListener("click", () => { for (const f of document.querySelectorAll("select[data-campo]")) f.value = ""; turno = ""; ponerDias("30"); });
 $("imprimir").addEventListener("click", () => print());
 $("excel").addEventListener("click", () => {
   // ; y BOM: Excel en español lo abre directo. Un texto que empieza con = + - @ se
   // marca como texto para que Excel no lo tome como formula.
   const c = (v) => { let t = String(v ?? ""); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replaceAll('"', '""') + '"'; };
-  const lin = [["Fecha", "Pieza", "Modelo", "Código", "Defecto", "Rango", "Cantidad", "Cara", "QR", "Cargó", "Puesto", "Estado", "Resolvió", "Validó"], ...filas.map((x) => [x.fecha, x.pieza, x.modelo, x.codigo, x.defecto, x.rango, x.cantidad, x.vista, x.qr, x.cargo, x.puesto, x.estado, x.reparado, x.valido])];
+  const lin = [["Fecha", "Jornada", "Turno", "Pieza", "Modelo", "Código", "Defecto", "Rango", "Cantidad", "Cara", "QR", "Cargó", "Puesto", "Estado", "Resolvió", "Validó"], ...filas.map((x) => [x.fecha, x.dia, nombreTurno(x.turno), x.pieza, x.modelo, x.codigo, x.defecto, x.rango, x.cantidad, x.vista, x.qr, x.cargo, x.puesto, x.estado, x.reparado, x.valido])];
   const url = URL.createObjectURL(new Blob(["﻿" + lin.map((l) => l.map(c).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
-  h("a", { href: url, download: "defectos-door-" + hoy() + ".csv" }).click();
+  h("a", { href: url, download: "defectos-" + REPORTE + "-" + hoy() + ".csv" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 });
 let redib;

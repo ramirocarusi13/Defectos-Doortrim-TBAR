@@ -24,6 +24,15 @@ return [
         2 => ['FR|RH', 'RR|LH'],
     ],
 
+    // Reportes: turnos por la hora en que se cargo el defecto (hora de inicio). Van en
+    // orden y el ultimo llega hasta que empieza el primero del dia siguiente: esas horas
+    // de la madrugada cuentan en la jornada (dia) en que empezo el turno.
+    'turnos' => [
+        ['id' => 'M', 'nombre' => 'Mañana', 'desde' => 6],
+        ['id' => 'T', 'nombre' => 'Tarde', 'desde' => 14],
+        ['id' => 'N', 'nombre' => 'Noche', 'desde' => 22],
+    ],
+
     // Pagina /defectos: puestos en los que puede salir cada defecto (la app manda el
     // suyo en GET eol-door/defectos?puesto=).
     'puestos_defectos' => [

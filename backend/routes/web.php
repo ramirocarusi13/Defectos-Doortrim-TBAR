@@ -18,12 +18,13 @@ Route::get('/', function () {
 });
 
 // Reportes de door trim: pagina unica que lee GET /api/eol-door/reporte.
-Route::get('/reportes', function () {
-    return response()->file(resource_path('reportes/door.html'), [
+// /reportes: las tablets. /reportes-armrest: el celular (armrest y ornamento).
+foreach (['/reportes', '/reportes-armrest'] as $ruta) {
+    Route::get($ruta, fn () => response()->file(resource_path('reportes/door.html'), [
         'Content-Type'  => 'text/html; charset=utf-8',
         'Cache-Control' => 'no-cache',
-    ]);
-});
+    ]));
+}
 
 // Lista de defectos de door trim por pieza y puesto (usuario y contrasena).
 Route::get('/defectos', function () {

@@ -912,7 +912,9 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       <DefectoInfoModal
         visible={!!verDefecto}
         defecto={verDefecto ? { ...verDefecto, imagen: null, imagen_marcada: null } : null}
-        views={views}
+        // Las fotos con las que se MARCO ese defecto, no las de la pieza abierta: si el
+        // modelo tiene fotos nuevas, la marca vieja quedaria corrida sobre ellas.
+        views={verDefecto ? vistasDoorTrim({ modelo: verDefecto.modelo, codigo: verDefecto.codigo, lado: verDefecto?.lado?.lado }, config) : views}
         onClose={() => setVerDefecto(null)}
       />
 

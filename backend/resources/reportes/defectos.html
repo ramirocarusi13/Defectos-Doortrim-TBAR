@@ -80,7 +80,6 @@
     <h1>DEFECTOS DOOR TRIM</h1>
     <span id="quien"></span>
     <button type="button" class="claro" id="ver-usuarios" hidden>USUARIOS</button>
-    <button type="button" class="claro" id="ver-clave" hidden>CAMBIAR CONTRASEÑA</button>
     <button type="button" class="claro" id="salir" hidden>SALIR</button>
   </header>
 
@@ -232,7 +231,7 @@ function aviso(texto, mal) {
 async function mostrar() {
   $("entrar").hidden = !!sesion;
   $("panel").hidden = !sesion;
-  for (const id of ["salir", "ver-clave"]) $(id).hidden = !sesion;
+  $("salir").hidden = !sesion;
   $("ver-usuarios").hidden = !sesion?.admin || sesion.debe_cambiar;
   $("quien").textContent = sesion ? sesion.nombre : "";
   if (!sesion) return $("usuario").focus();
@@ -272,7 +271,6 @@ function abrirClave(obligada) {
   $("d-clave").showModal();
   $("c-actual").focus();
 }
-$("ver-clave").addEventListener("click", () => abrirClave(false));
 $("cerrar-clave").addEventListener("click", () => $("d-clave").close());
 $("f-clave").addEventListener("submit", async (e) => {
   e.preventDefault();

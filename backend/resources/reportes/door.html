@@ -52,7 +52,7 @@
   .barras .p:hover { background: #f8fafc; }
   .barras i { block-size: 16px; min-inline-size: 2px; border-radius: 0 4px 4px 0; background: var(--acento); }
   .barras b { font-size: 12px; }
-  .rango { display: inline-block; min-inline-size: 20px; text-align: center; border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #334155; }
+  .rango { display: inline-block; white-space: nowrap; min-inline-size: 20px; text-align: center; border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #334155; }
   .rango.A { background: #dc2626; color: #fff; } .rango.B { background: #c2410c; color: #fff; }
   .tabla { overflow: auto; max-block-size: min(620px, 80vh); border: 1px solid var(--linea); border-radius: 6px; }
   table { border-collapse: separate; border-spacing: 0; inline-size: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -67,7 +67,7 @@
   .top3 h3 { margin: 0; background: var(--oscuro); color: #fff; font-size: 13px; padding: 6px 10px; border-radius: 6px 6px 0 0; }
   .top3 { margin-block-end: 12px; }
   .top3 table { border: 1px solid var(--linea); border-block-start: 0; }
-  .top3 td:first-child { inline-size: 46px; } .top3 td:last-child { inline-size: 60px; text-align: right; }
+  .top3 td:first-child { inline-size: 46px; white-space: nowrap; } .top3 td:last-child { inline-size: 60px; text-align: right; }
   #detalle td { white-space: nowrap; }
   .tapa { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .nota { color: var(--tinta3); font-size: 12px; }
@@ -124,7 +124,7 @@
   <section class="kpis" id="kpis" aria-label="Resumen"></section>
   <section class="tarjeta"><h2>DEFECTOS POR DÍA</h2><div id="g-dia"></div></section>
   <div class="dos">
-    <section class="tarjeta"><h2>QUÉ DEFECTO (TOP 12)</h2><div id="g-defecto"></div></section>
+    <section class="tarjeta"><h2>QUÉ DEFECTO (TOP 12, los más graves primero)</h2><div id="g-defecto"></div></section>
     <section class="tarjeta"><h2>POR MODELO (TOP 12)</h2><div id="g-modelo"></div></section>
   </div>
   <div class="tres">
@@ -135,9 +135,9 @@
     <section class="tarjeta"><h2>POR CARA DE LA PIEZA (TOP 8)</h2><div id="g-vista"></div></section>
     <section class="tarjeta"><h2>POR HORA DEL DÍA</h2><div id="g-hora"></div></section>
   </div>
-  <section class="tarjeta"><h2>TOP 3 DEFECTOS POR PIEZA</h2><div class="tres" id="top3"></div></section>
+  <section class="tarjeta"><h2>TOP 3 DEFECTOS POR PIEZA (los más graves primero)</h2><div class="tres" id="top3"></div></section>
   <section class="tarjeta larga"><h2 id="t-modelo">DEFECTOS POR MODELO Y DÍA</h2><div id="m-modelo"></div></section>
-  <section class="tarjeta larga"><h2 id="t-defecto">TIPO DE DEFECTO POR DÍA</h2><div id="m-defecto"></div></section>
+  <section class="tarjeta larga"><h2 id="t-defecto">TIPO DE DEFECTO POR DÍA (los más graves primero)</h2><div id="m-defecto"></div></section>
   <section class="tarjeta larga">
     <div class="tapa"><h2 id="t-detalle">DETALLE</h2><span class="nota" id="n-detalle"></span></div>
     <div id="detalle"></div>
@@ -196,7 +196,15 @@ function contar(xs, clave) {
   for (const x of xs) { const k = clave(x); m.set(k, (m.get(k) || 0) + x.cantidad); }
   return [...m].map(([nombre, n]) => ({ nombre, n })).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre));
 }
-const nombreDefecto = (x) => x.defecto;
+// Los mas graves SIEMPRE primero, aunque sean menos: A, despues B, despues C; dentro
+// de cada rango, por cantidad. Un mismo defecto con dos rangos va en dos renglones.
+const gravedad = (r) => ({ A: 0, B: 1 })[r] ?? 2;
+const claveDefecto = (x) => (["A", "B"].includes(x.rango) ? x.rango : "C") + "|" + x.defecto;
+const COLOR_RANGO = { A: "#dc2626", B: "#c2410c", C: "var(--acento)" };
+const contarDefectos = (xs) => contar(xs, claveDefecto)
+  .map((t) => ({ nombre: t.nombre.slice(2), n: t.n, rango: t.nombre[0], color: COLOR_RANGO[t.nombre[0]] }))
+  .sort((a, b) => gravedad(a.rango) - gravedad(b.rango) || b.n - a.n || a.nombre.localeCompare(b.nombre));
+const rangoChip = (r) => (r ? h("span", { class: "rango " + r, title: r === "A" ? "Rango A: crítico" : "Rango " + r }, r === "A" ? "A CRÍTICO" : r) : "-");
 function listaDias() {
   let d = $("desde").value, a = $("hasta").value;
   const fs = filas.map((x) => (x.fecha || "").slice(0, 10)).filter(Boolean).sort();
@@ -218,10 +226,10 @@ function barras(id, lista, max, color) {
   for (const x of lista) {
     const i = h("i");
     i.style.width = (x.n / tope) * 82 + "%";
-    if (color) i.style.background = color(x.nombre);
+    if (x.color || color) i.style.background = x.color || color(x.nombre);
     const p = h("div", { class: "p" }, i, h("b", {}, fmt(x.n)));
-    conGlobo(p, x.nombre + "\n" + fmt(x.n) + " defectos (" + Math.round((x.n / total) * 100) + "%)");
-    g.append(h("div", { class: "n" }, x.nombre), p);
+    conGlobo(p, (x.rango ? "Rango " + x.rango + " · " : "") + x.nombre + "\n" + fmt(x.n) + " defectos (" + Math.round((x.n / total) * 100) + "%)");
+    g.append(h("div", { class: "n" }, x.rango ? [rangoChip(x.rango), " "] : null, x.nombre), p);
   }
   cont.replaceChildren(g);
 }
@@ -271,7 +279,7 @@ function columnas(id, etiquetas, series, valor, alto, globoTxt) {
 
 // ---- Tablas
 function region(idTitulo, tabla) { return h("div", { class: "tabla", tabindex: "0", role: "region", "aria-labelledby": idTitulo }, tabla); }
-function matriz(id, idTitulo, encabezado, clave, dias) {
+function matriz(id, idTitulo, encabezado, clave, dias, conRango) {
   const cont = $(id);
   if (!filas.length) return cont.replaceChildren(vacio());
   // Solo los dias con defectos cuando el rango es largo, para que se pueda leer.
@@ -285,7 +293,8 @@ function matriz(id, idTitulo, encabezado, clave, dias) {
     r.total += x.cantidad;
     r.dia[d] = (r.dia[d] || 0) + x.cantidad;
   }
-  const rows = [...m].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
+  const orden = (k) => (conRango ? gravedad(k[0]) : 0);
+  const rows = [...m].sort((a, b) => orden(a[0]) - orden(b[0]) || b[1].total - a[1].total || a[0].localeCompare(b[0]));
   const max = Math.max(...rows.flatMap(([, r]) => Object.values(r.dia)));
   const celda = (v) => {
     const td = h("td", { class: v ? null : "cero" }, v ? fmt(v) : "·");
@@ -294,15 +303,16 @@ function matriz(id, idTitulo, encabezado, clave, dias) {
   };
   const t = h("table", { class: "matriz" },
     h("thead", {}, h("tr", {}, h("th", { scope: "col" }, encabezado), cols.map((d) => h("th", { scope: "col" }, ddmm(d))), h("th", { scope: "col" }, "TOTAL"))),
-    h("tbody", {}, rows.map(([k, r]) => h("tr", {}, h("th", { scope: "row" }, k), cols.map((d) => celda(r.dia[d] || 0)), h("td", { class: "total" }, fmt(r.total))))),
+    h("tbody", {}, rows.map(([k, r]) => h("tr", {}, h("th", { scope: "row" }, conRango ? [rangoChip(k[0]), " ", k.slice(2)] : k), cols.map((d) => celda(r.dia[d] || 0)), h("td", { class: "total" }, fmt(r.total))))),
     h("tfoot", {}, h("tr", {}, h("th", { scope: "row" }, "TOTAL DÍA"), cols.map((d) => h("td", {}, fmt(suma(filas.filter((x) => x.fecha.startsWith(d)))))), h("td", {}, fmt(suma(filas))))));
   cont.replaceChildren(region(idTitulo, t));
 }
-const rangoChip = (r) => (r ? h("span", { class: "rango " + r, title: "Rango " + r }, r) : "-");
 
 function dibujar() {
   const sel = [...document.querySelectorAll("select[data-campo]")].filter((x) => x.value);
   filas = datos.defectos.filter((x) => x.fecha && sel.every((f) => x[f.dataset.campo] === f.value));
+  // Ya vienen del mas nuevo al mas viejo; el orden por gravedad conserva eso adentro.
+  filas.sort((a, b) => gravedad(a.rango) - gravedad(b.rango));
   const dias = listaDias(), total = suma(filas);
 
   // KPIs. La comparacion solo vale sin otros filtros: el servidor cuenta todo el periodo.
@@ -313,13 +323,15 @@ function dibujar() {
     delta = datos.anterior ? (dif <= 0 ? "▼ " : "▲ ") + Math.abs(Math.round((dif / datos.anterior) * 100)) + "% vs. período anterior (" + fmt(datos.anterior) + ")" : "período anterior: 0";
   }
   const activos = new Set(filas.map((x) => x.fecha.slice(0, 10))).size;
+  const nRango = (r) => suma(filas.filter((x) => x.rango === r));
   const k = [
+    ["CRÍTICOS (RANGO A)", nRango("A"), "#dc2626", ""],
+    ["RANGO B", nRango("B"), "#c2410c", ""],
     ["TOTAL DEFECTOS", total, "#64748b", delta],
     ["PIEZAS CON DEFECTO", new Set(filas.map((x) => x.qr)).size, "#2a78d6", ""],
     ["PENDIENTES", nEst("PENDIENTE"), "#ea580c", ""],
     ["RETRABAJADOS / CAMBIADOS", nEst("RETRABAJADO", "REPARADO", "CAMBIADO"), "#0891b2", "esperan validación"],
     ["VALIDADOS", nEst("VALIDADO"), "#15803d", ""],
-    ["RANGO A", suma(filas.filter((x) => x.rango === "A")), "#dc2626", ""],
     ["PROMEDIO POR DÍA", activos ? Math.round(total / activos) : 0, "#64748b", activos + " día(s) con defectos"],
   ];
   $("kpis").replaceChildren(...k.map(([n, v, c, nota]) => { const e = h("div", { class: "kpi" }, h("b", {}, fmt(v)), h("span", {}, n), h("small", {}, nota)); e.style.setProperty("--b", c); return e; }));
@@ -332,7 +344,7 @@ function dibujar() {
   const val = (i, p) => pd[dias[i] + "|" + p] || 0;
   columnas("g-dia", dias.map(ddmm), series, val, 280, (i, t, vivos) => ddmm(dias[i]) + " · " + fmt(t) + " defectos" + vivos.map((x) => "\n" + x.nombre + ": " + fmt(val(i, x.nombre))).join(""));
 
-  barras("g-defecto", contar(filas, nombreDefecto), 12);
+  barras("g-defecto", contarDefectos(filas), 12);
   barras("g-modelo", contar(filas, (x) => x.modelo), 12);
   barras("g-pieza", contar(filas, (x) => x.pieza), 8, colorPieza);
   barras("g-estado", contar(filas, (x) => x.estado), 8);
@@ -346,14 +358,13 @@ function dibujar() {
   // Top 3 por pieza
   $("top3").replaceChildren(...(series.length ? series.map(({ nombre }) => {
     const xs = filas.filter((x) => x.pieza === nombre);
-    const top = contar(xs, nombreDefecto).slice(0, 3);
-    const rango = (n) => ["A", "B", "C"].find((r) => xs.some((x) => x.defecto === n && x.rango === r));
+    const top = contarDefectos(xs).slice(0, 3);
     return h("div", { class: "top3" }, h("h3", {}, nombre + " · " + fmt(suma(xs))),
-      h("table", {}, h("tbody", {}, top.map((t) => h("tr", {}, h("td", {}, rangoChip(rango(t.nombre))), h("td", {}, t.nombre), h("td", {}, h("b", {}, fmt(t.n))))))));
+      h("table", {}, h("tbody", {}, top.map((t) => h("tr", {}, h("td", {}, rangoChip(t.rango)), h("td", {}, t.nombre), h("td", {}, h("b", {}, fmt(t.n))))))));
   }) : [vacio()]));
 
   matriz("m-modelo", "t-modelo", "MODELO", (x) => x.modelo, dias);
-  matriz("m-defecto", "t-defecto", "DEFECTO", nombreDefecto, dias);
+  matriz("m-defecto", "t-defecto", "DEFECTO", claveDefecto, dias, true);
 
   // Detalle
   const tope = 500;

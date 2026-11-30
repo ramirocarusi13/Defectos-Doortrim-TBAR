@@ -48,6 +48,12 @@ function datosNP(m) {
   const [, sd, posicion, mano] = String(m?.code || "").split(" ");
   return { sd, posicion, mano, familia: sd === "ORN" ? "DOOR" : "ARMREST" };
 }
+// QR del ornamento, por si el servidor todavia no lo interpreta:
+// "20261129002403ORN-01D3LFRLH67782-0K110" (fecha, ORN-nro, SD, posicion, mano, parte).
+function leerOrnamento(qr) {
+  const m = String(qr || "").toUpperCase().replace(/[ |]+/g, "").match(/^[0-9]{14}ORN-[0-9]{1,3}[A-Z][A-Z0-9]{1,3}?(FR|RR)(LH|RH)[0-9]{5}-[A-Z0-9]+/);
+  return m ? { qr: String(qr).trim().toUpperCase(), sd: "ORN", sd_qr: "ORN", posicion: m[1], mano: m[2] } : null;
+}
 const nombreNP = (m) => String(m?.code || "").replace("NP ", "").replace("ORN ", "ORNAMENTO ");
 
 // Nombre de lo que dice la etiqueta (D1H FR LH) cuando el servidor no manda
@@ -308,7 +314,8 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     }
     // El QR lo genera la app de camaras: dice que pieza es (panel / armrest /
     // garnish), su SD, mano y posicion. No se consulta JITMS.
-    const res = await interpretarQrDoor(value);
+    const orn = escaneo ? leerOrnamento(value) : null;
+    const res = orn ? { data: orn } : await interpretarQrDoor(value);
     setLoading(false);
     const q = res?.error ? null : res?.data || null;
     if (escaneo && q) {
@@ -316,7 +323,8 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       const clave = ["NP", q.sd_qr || q.sd, q.posicion, q.mano].filter(Boolean).join(" ");
       const m = (cfg?.models || []).find((x) => esModeloNP(x) && x.code === clave);
       if (!m) {
-        setError(`${clave.replace("NP ", "")} NO SE CONTROLA EN ESTE PUESTO`);
+        Keyboard.dismiss();
+        setError("NO ES UNA PIEZA DE ORNAMENTO / ARMREST");
         return;
       }
       await abrirSet({ qr: q.qr || value, modelo: nombreNP(m), codigo: m.code, lado: q.mano, secuencia: q.secuencia, ...datosNP(m) }, cfg);
@@ -325,8 +333,13 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       return;
     }
     if (!q) {
+      if (escaneo) Keyboard.dismiss();
       setQrSinModelo(value);
-      setError(res?.message || "Ese QR no es de una pieza de door trim.");
+      setError(
+        escaneo && !/conect/i.test(res?.message || "")
+          ? "NO ES UNA PIEZA DE ORNAMENTO / ARMREST"
+          : res?.message || "Ese QR no es de una pieza de door trim."
+      );
       // Puede ser una pieza del buffer que reemplazo a otra: se muestra igual.
       setSetInfo({ qr: value });
       const lista = await cargarExistentes(value);

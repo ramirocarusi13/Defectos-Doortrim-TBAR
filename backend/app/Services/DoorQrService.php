@@ -67,7 +67,7 @@ class DoorQrService
         }
 
         $modelos ??= self::modelosConfig();
-        $datos = self::leerSeparado($qr, $modelos) ?? self::leerArmrest($qr) ?? self::leerGarnish($qr);
+        $datos = self::leerOrnamento($qr) ?? self::leerSeparado($qr, $modelos) ?? self::leerArmrest($qr) ?? self::leerGarnish($qr);
         if (!$datos) {
             return null;
         }
@@ -118,6 +118,18 @@ class DoorQrService
     }
 
     // ------------------------------------------------------------------ formatos
+
+    /**
+     * Ornamento: "20261129002403ORN-01D3LFRLH67782-0K110" = fecha y hora | ORN-nro | SD del
+     * door | posicion | mano | numero de parte, todo junto. El SD propio es ORN.
+     */
+    private static function leerOrnamento(string $qr): ?array
+    {
+        if (!preg_match('/^[0-9]{14}ORN-[0-9]{1,3}[A-Z][A-Z0-9]{1,3}?(FR|RR)(LH|RH)[0-9]{5}-[A-Z0-9]+/', preg_replace('/[ |]+/', '', $qr), $m)) {
+            return null;
+        }
+        return ['tipo' => 'PANEL', 'sd' => 'ORN', 'mano' => $m[2], 'posicion' => $m[1], 'secuencia' => null, 'fecha_encolado' => null];
+    }
 
     /**
      * QR con campos separados por '|' o ';'. Los campos se reconocen por su valor,

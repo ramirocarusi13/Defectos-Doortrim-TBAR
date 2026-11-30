@@ -74,12 +74,13 @@
   #detalle td { white-space: nowrap; }
   .tapa { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .nota { color: var(--tinta3); font-size: 12px; }
+  .solo-imprimir { display: none; }
   #globo { position: fixed; z-index: 10; pointer-events: none; background: #0f172a; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 12px; max-inline-size: 280px; white-space: pre-line; }
   #globo[hidden] { display: none; }
   @media (max-width: 700px) { header { grid-template-columns: 1fr; } header img, header time { display: none; } .kpi b { font-size: 34px; } }
   @media print {
     @page { size: A4 landscape; margin: 8mm; }
-    .no-imprimir { display: none !important; }
+    .no-imprimir { display: none !important; } .solo-imprimir { display: block; }
     body { background: #fff; } main { padding: 0; max-inline-size: none; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .tarjeta, .kpi { box-shadow: none; border-inline: 1px solid var(--linea); border-block-end: 1px solid var(--linea); break-inside: avoid; }
@@ -127,8 +128,8 @@
   </form>
 
   <div id="aviso" role="status" hidden></div>
-  <p class="nota" id="resumen"></p>
-  <p class="nota" id="rotacion"></p>
+  <!-- Solo en el PDF: ahi no salen los filtros -->
+  <p class="nota solo-imprimir" id="resumen"></p>
   <section class="kpis" id="kpis" aria-label="Resumen"></section>
   <section class="tarjeta"><h2>DEFECTOS POR DÍA</h2><div id="g-dia"></div></section>
   <div class="dos">
@@ -214,14 +215,12 @@ const COLOR_EQUIPO = { A: "#eab308", B: "#ffffff", N: "#f97316" };
 const punto = (id) => { const i = h("i", { class: "punto", "aria-hidden": "true" }); i.style.background = COLOR_EQUIPO[id] || "#94a3b8"; return i; };
 const nombreEquipo = (id) => datos.equipos.find((e) => e.id === id)?.nombre || "Sin turno";
 const turnoDeEquipo = (id) => datos.semana.find((s) => s.equipo === id)?.turno;
-const textoSemana = (s) => datos.turnos.map((t, i) => nombreEquipo(s.find((x) => x.turno === t.id)?.equipo) + " " + t.nombre.toLowerCase() + " (" + horario(i) + ")").join(" · ");
 const p2h = (n) => p2(n % 24) + ":00";
 const nombreTurno = (id) => datos.turnos.find((t) => t.id === id)?.nombre || "Sin turno";
 const horario = (i) => p2h(datos.turnos[i].desde) + " a " + p2h(datos.turnos[(i + 1) % datos.turnos.length].desde);
 function dibujarTurnos() {
   const b = (id, txt, tit) => { const x = h("button", { type: "button", "aria-pressed": String(turno === id), title: tit, "data-turno": id }, id ? punto(id) : null, txt); x.addEventListener("click", () => { turno = id; dibujarTurnos(); dibujar(); $("turnos").querySelector('[aria-pressed="true"]')?.focus(); }); return x; };
   $("turnos").replaceChildren(b("", "TODOS", "Los tres turnos"), ...datos.equipos.map((e) => b(e.id, e.nombre.toUpperCase(), "Esta semana: " + nombreTurno(turnoDeEquipo(e.id)).toLowerCase())));
-  $("rotacion").replaceChildren(h("b", {}, "Esta semana: "), textoSemana(datos.semana), h("br"), h("b", {}, "La próxima: "), textoSemana(datos.semanaProxima));
 }
 let filas = [];
 const suma = (xs) => xs.reduce((a, x) => a + x.cantidad, 0);
@@ -416,7 +415,7 @@ function dibujar() {
       h("td", {}, x.cargo), h("td", {}, x.puesto), h("td", {}, x.estado), h("td", {}, x.reparado || "-"), h("td", {}, x.valido || "-")))))) : vacio());
 
   const d = $("desde").value, a = $("hasta").value;
-  $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreEquipo(turno) : "Todos") + " (la noche cuenta en el día en que empezó)" + sel.map((f) => " · " + f.dataset.campo.toUpperCase() + ": " + f.value).join("");
+  $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreEquipo(turno) : "Todos") + sel.map((f) => " · " + f.dataset.campo.toUpperCase() + ": " + f.value).join("");
 }
 
 // ---- Filtros

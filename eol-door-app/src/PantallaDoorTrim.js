@@ -323,7 +323,9 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       const clave = ["NP", q.sd_qr || q.sd, q.posicion, q.mano].filter(Boolean).join(" ");
       const m = (cfg?.models || []).find((x) => esModeloNP(x) && x.code === clave);
       if (!m) {
+        // Esconde el teclado y devuelve el foco: sin foco el lector no escribe.
         Keyboard.dismiss();
+        focusQr(250);
         setError("NO ES UNA PIEZA DE ORNAMENTO / ARMREST");
         return;
       }
@@ -333,13 +335,15 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       return;
     }
     if (!q) {
-      if (escaneo) Keyboard.dismiss();
+      if (escaneo) {
+        // Este puesto solo abre sus modelos: sin elegir a mano.
+        Keyboard.dismiss();
+        focusQr(250);
+        setError(/conect/i.test(res?.message || "") ? res.message : "NO ES UNA PIEZA DE ORNAMENTO / ARMREST");
+        return;
+      }
       setQrSinModelo(value);
-      setError(
-        escaneo && !/conect/i.test(res?.message || "")
-          ? "NO ES UNA PIEZA DE ORNAMENTO / ARMREST"
-          : res?.message || "Ese QR no es de una pieza de door trim."
-      );
+      setError(res?.message || "Ese QR no es de una pieza de door trim.");
       // Puede ser una pieza del buffer que reemplazo a otra: se muestra igual.
       setSetInfo({ qr: value });
       const lista = await cargarExistentes(value);

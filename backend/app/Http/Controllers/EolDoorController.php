@@ -730,6 +730,79 @@ class EolDoorController extends Controller
         return response()->json(['data' => $data, 'error' => false]);
     }
 
+    /**
+     * Datos de la pagina /reportes (solo lectura): los defectos flujo=DOOR del rango
+     * (?desde=&hasta= Y-m-d, por marcado_at) y cuantos hubo en el periodo anterior de
+     * igual largo. La pagina filtra y agrupa. El modelo sale del QR (lo que dice la
+     * etiqueta: D3H FR LH), no del modelo de la foto.
+     */
+    public function reporte(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'desde' => 'nullable|date_format:Y-m-d',
+            'hasta' => 'nullable|date_format:Y-m-d|after_or_equal:desde',
+        ]);
+        $desde = !empty($data['desde']) ? \Carbon\Carbon::parse($data['desde'])->startOfDay() : null;
+        $hasta = !empty($data['hasta']) ? \Carbon\Carbon::parse($data['hasta'])->startOfDay()->addDay() : null;
+        $max = 20000;
+
+        $filas = EolDefecto::query()
+            ->where('flujo', 'DOOR')
+            ->when($desde, fn ($q) => $q->where('marcado_at', '>=', $desde))
+            ->when($hasta, fn ($q) => $q->where('marcado_at', '<', $hasta))
+            ->orderByDesc('marcado_at')
+            ->orderByDesc('id')
+            ->limit($max + 1)
+            ->get();
+        $truncado = $filas->count() > $max;
+
+        $anterior = null;
+        if ($desde && $hasta) {
+            $dias = (int) round($desde->diffInDays($hasta));
+            $anterior = EolDefecto::query()
+                ->where('flujo', 'DOOR')
+                ->where('marcado_at', '>=', $desde->copy()->subDays($dias))
+                ->where('marcado_at', '<', $desde)
+                ->count();
+        }
+
+        $piezas = ['PANEL' => 'PANEL', 'ARM_REST' => 'ARM REST', 'GARNISH' => 'GARNISH'];
+        $defectos = $filas->take($max)->map(function ($d) use ($piezas) {
+            $qr = strtoupper((string) $d->qr);
+            $ornamento = str_starts_with((string) $d->codigo, 'NP ORN');
+            $modelo = preg_match('/(?:^|[|;\s])([A-Z][A-Z0-9]{1,4})[|;\s]+(FR|RR)[|;\s]+(LH|RH)/', $qr, $m)
+                ? "{$m[1]} {$m[2]} {$m[3]}"
+                : (string) $d->modelo;
+            return [
+                'id'       => (int) $d->id,
+                'qr'       => $d->qr,
+                'fecha'    => optional($d->marcado_at)->format('Y-m-d H:i'),
+                'codigo'   => $d->falla_codigo,
+                'defecto'  => $d->falla_nombre ?: 'SIN DEFINIR',
+                'rango'    => $d->caracteristica,
+                'cantidad' => max(1, (int) $d->cantidad),
+                'pieza'    => $ornamento ? 'ORNAMENTO' : ($piezas[strtoupper((string) $d->tipo)] ?? ((string) $d->tipo ?: 'SIN PIEZA')),
+                'modelo'   => $modelo ?: 'SIN MODELO',
+                'vista'    => $d->vista_nombre,
+                'puesto'   => $d->puesto_nombre ?: 'SIN PUESTO',
+                'cargo'    => $d->marcado_por_nombre ?: 'SIN NOMBRE',
+                'estado'   => $d->estado ?: 'PENDIENTE',
+                'reparado' => $d->reparado_por_nombre ?: $d->cambiado_por_nombre,
+                'valido'   => $d->validado_por_nombre,
+            ];
+        })->values();
+
+        return response()->json([
+            'data' => [
+                'defectos'    => $defectos,
+                'anterior'    => $anterior,
+                'truncado'    => $truncado,
+                'actualizado' => now()->format('Y-m-d H:i:s'),
+            ],
+            'error' => false,
+        ]);
+    }
+
     public function listarDoors(Request $request): JsonResponse
     {
         $q = EolDoor::query()->orderByDesc('id');

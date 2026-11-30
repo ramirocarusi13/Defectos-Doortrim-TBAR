@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reportes Door Trim</title>
+<style>
+  :root {
+    color-scheme: light;
+    --fondo: #f1f5f9; --sup: #ffffff; --linea: #e2e8f0; --grilla: #e7ebf0;
+    --tinta: #0f172a; --tinta2: #475569; --tinta3: #64748b;
+    --marca: #9a3412; --marca-suave: #fff7ed; --acento: #2a78d6; --oscuro: #1e293b;
+    --c-panel: #2a78d6; --c-armrest: #eb6834; --c-garnish: #1baf7a; --c-ornamento: #eda100; --c-otro: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta); font: 14px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
+  main { max-inline-size: 1700px; margin-inline: auto; padding: 12px 16px 40px; }
+  header { display: flex; align-items: center; gap: 12px; background: var(--marca); border-radius: 6px; padding: 8px 12px; }
+  header img { block-size: 46px; background: #fff; border-radius: 6px; padding: 5px 12px; object-fit: contain; }
+  h1 { flex: 1; margin: 0; color: #fff; text-align: center; font-size: clamp(20px, 3vw, 36px); letter-spacing: .03em; text-wrap: balance; }
+  header time { color: #fed7aa; font-size: 12px; text-align: right; min-inline-size: 110px; }
+  .tarjeta { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); padding: 12px; margin-block-start: 12px; min-inline-size: 0; }
+  .filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; }
+  .filtros label, .grupo { display: grid; gap: 3px; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .04em; }
+  .botones { display: flex; gap: 6px; flex-wrap: wrap; }
+  button, select, input { font: inherit; font-size: 14px; color: var(--tinta); border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 6px 10px; min-block-size: 36px; }
+  select { max-inline-size: 190px; }
+  button { font-weight: 600; cursor: pointer; }
+  button:hover { border-color: #f97316; background: var(--marca-suave); }
+  button[aria-pressed="true"] { background: #ffedd5; border-color: #f97316; color: var(--marca); }
+  button.fuerte { background: var(--oscuro); color: #fff; border-color: var(--oscuro); }
+  :focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+  #aviso { margin-block-start: 12px; padding: 10px 12px; border-radius: 6px; font-weight: 600; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  #aviso[hidden] { display: none; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block-start: 12px; }
+  .kpi { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); border-block-start: 6px solid var(--b, #94a3b8); padding: 10px; text-align: center; }
+  .kpi b { display: block; font-size: 44px; line-height: 1.05; }
+  .kpi span { font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .04em; }
+  .kpi small { display: block; color: var(--tinta2); font-weight: 600; min-block-size: 1.3em; }
+  .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 0 12px; }
+  .tres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 12px; }
+  h2 { margin: 0 0 8px; font-size: 14px; color: var(--tinta2); }
+  .vacio { color: var(--tinta3); text-align: center; padding: 40px 0; font-weight: 600; }
+  svg { display: block; inline-size: 100%; overflow: visible; }
+  svg text { fill: var(--tinta2); font-size: 11px; }
+  svg text.valor { fill: var(--tinta); font-weight: 700; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-block-end: 6px; font-size: 12px; color: var(--tinta2); font-weight: 600; }
+  .leyenda i { display: inline-block; inline-size: 11px; block-size: 11px; border-radius: 3px; margin-inline-end: 5px; vertical-align: -1px; }
+  .barras { display: grid; grid-template-columns: minmax(90px, 40%) 1fr; gap: 5px 10px; align-items: center; }
+  .barras .n { text-align: right; font-size: 12px; color: var(--tinta2); overflow-wrap: anywhere; line-height: 1.2; }
+  .barras .p { display: flex; align-items: center; gap: 6px; min-block-size: 20px; border-radius: 4px; }
+  .barras .p:hover { background: #f8fafc; }
+  .barras i { block-size: 16px; min-inline-size: 2px; border-radius: 0 4px 4px 0; background: var(--acento); }
+  .barras b { font-size: 12px; }
+  .rango { display: inline-block; min-inline-size: 20px; text-align: center; border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #334155; }
+  .rango.A { background: #dc2626; color: #fff; } .rango.B { background: #c2410c; color: #fff; }
+  .tabla { overflow: auto; max-block-size: min(620px, 80vh); border: 1px solid var(--linea); border-radius: 6px; }
+  table { border-collapse: separate; border-spacing: 0; inline-size: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  thead { position: sticky; inset-block-start: 0; z-index: 2; }
+  thead th { background: var(--oscuro); color: #fff; padding: 6px 10px; text-align: left; white-space: nowrap; }
+  td, tbody th, tfoot th, tfoot td { padding: 5px 10px; border-block-end: 1px solid var(--linea); text-align: left; background: #fff; }
+  .matriz td, .matriz thead th:not(:first-child), .matriz tfoot td { text-align: center; padding-inline: 6px; min-inline-size: 38px; }
+  .matriz tbody th, .matriz tfoot th, .matriz thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; white-space: nowrap; font-weight: 600; }
+  .matriz td.cero { color: #cbd5e1; }
+  .matriz .total { font-weight: 700; background: var(--marca-suave); color: var(--marca); }
+  tfoot th, tfoot td { font-weight: 700; background: #f1f5f9; border-block-start: 2px solid #94a3b8; }
+  .top3 h3 { margin: 0; background: var(--oscuro); color: #fff; font-size: 13px; padding: 6px 10px; border-radius: 6px 6px 0 0; }
+  .top3 { margin-block-end: 12px; }
+  .top3 table { border: 1px solid var(--linea); border-block-start: 0; }
+  .top3 td:first-child { inline-size: 46px; } .top3 td:last-child { inline-size: 60px; text-align: right; }
+  #detalle td { white-space: nowrap; }
+  .tapa { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .nota { color: var(--tinta3); font-size: 12px; }
+  #globo { position: fixed; z-index: 10; pointer-events: none; background: #0f172a; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 12px; max-inline-size: 280px; white-space: pre-line; }
+  #globo[hidden] { display: none; }
+  @media (max-width: 700px) { header img, header time { display: none; } .kpi b { font-size: 34px; } }
+  @media print {
+    @page { size: A4 landscape; margin: 8mm; }
+    .no-imprimir { display: none !important; }
+    body { background: #fff; } main { padding: 0; max-inline-size: none; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .tarjeta, .kpi { box-shadow: none; border-inline: 1px solid var(--linea); border-block-end: 1px solid var(--linea); break-inside: avoid; }
+    .tarjeta.larga { break-inside: auto; } tr { break-inside: avoid; }
+    .tabla { overflow: visible; max-block-size: none; } table { font-size: 9px; } thead { position: static; display: table-header-group; }
+    td, th { padding: 2px 4px !important; } .matriz td { min-inline-size: 0 !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/logo-tbar.png" alt="TBAR">
+    <h1>REPORTE DE DEFECTOS DOOR TRIM</h1>
+    <time id="actualizado"></time>
+  </header>
+
+  <form class="tarjeta filtros no-imprimir" id="filtros">
+    <div class="grupo">DÍAS
+      <div class="botones" id="dias">
+        <button type="button" data-dias="1">HOY</button>
+        <button type="button" data-dias="7">7 DÍAS</button>
+        <button type="button" data-dias="15">15 DÍAS</button>
+        <button type="button" data-dias="30">30 DÍAS</button>
+        <button type="button" data-dias="mes">ESTE MES</button>
+        <button type="button" data-dias="0">TODO</button>
+      </div>
+    </div>
+    <label>DESDE <input type="date" id="desde"></label>
+    <label>HASTA <input type="date" id="hasta"></label>
+    <label>PIEZA <select id="f-pieza" data-campo="pieza"></select></label>
+    <label>MODELO <select id="f-modelo" data-campo="modelo"></select></label>
+    <label>DEFECTO <select id="f-defecto" data-campo="defecto"></select></label>
+    <label>PUESTO <select id="f-puesto" data-campo="puesto"></select></label>
+    <label>ESTADO <select id="f-estado" data-campo="estado"></select></label>
+    <div class="botones">
+      <button type="button" id="limpiar">LIMPIAR</button>
+      <button type="button" id="excel">EXCEL</button>
+      <button type="button" id="imprimir" class="fuerte">IMPRIMIR / PDF</button>
+    </div>
+  </form>
+
+  <div id="aviso" role="status" hidden></div>
+  <p class="nota" id="resumen"></p>
+  <section class="kpis" id="kpis" aria-label="Resumen"></section>
+  <section class="tarjeta"><h2>DEFECTOS POR DÍA</h2><div id="g-dia"></div></section>
+  <div class="dos">
+    <section class="tarjeta"><h2>QUÉ DEFECTO (TOP 12)</h2><div id="g-defecto"></div></section>
+    <section class="tarjeta"><h2>POR MODELO (TOP 12)</h2><div id="g-modelo"></div></section>
+  </div>
+  <div class="tres">
+    <section class="tarjeta"><h2>POR PIEZA</h2><div id="g-pieza"></div></section>
+    <section class="tarjeta"><h2>POR ESTADO</h2><div id="g-estado"></div></section>
+    <section class="tarjeta"><h2>QUIÉN LO CARGÓ</h2><div id="g-cargo"></div></section>
+    <section class="tarjeta"><h2>POR PUESTO</h2><div id="g-puesto"></div></section>
+    <section class="tarjeta"><h2>POR CARA DE LA PIEZA (TOP 8)</h2><div id="g-vista"></div></section>
+    <section class="tarjeta"><h2>POR HORA DEL DÍA</h2><div id="g-hora"></div></section>
+  </div>
+  <section class="tarjeta"><h2>TOP 3 DEFECTOS POR PIEZA</h2><div class="tres" id="top3"></div></section>
+  <section class="tarjeta larga"><h2 id="t-modelo">DEFECTOS POR MODELO Y DÍA</h2><div id="m-modelo"></div></section>
+  <section class="tarjeta larga"><h2 id="t-defecto">TIPO DE DEFECTO POR DÍA</h2><div id="m-defecto"></div></section>
+  <section class="tarjeta larga">
+    <div class="tapa"><h2 id="t-detalle">DETALLE</h2><span class="nota" id="n-detalle"></span></div>
+    <div id="detalle"></div>
+  </section>
+</main>
+<div id="globo" role="tooltip" hidden></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n || 0).toLocaleString("es-AR");
+const p2 = (n) => String(n).padStart(2, "0");
+const iso = (d) => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+const hoy = () => iso(new Date());
+const sumar = (s, n) => { const [a, m, d] = s.split("-").map(Number); return iso(new Date(a, m - 1, d + n)); };
+const ddmm = (s) => s.slice(8, 10) + "/" + s.slice(5, 7);
+const PIEZAS = ["PANEL", "ARM REST", "GARNISH", "ORNAMENTO"];
+const COLOR = { "PANEL": "var(--c-panel)", "ARM REST": "var(--c-armrest)", "GARNISH": "var(--c-garnish)", "ORNAMENTO": "var(--c-ornamento)" };
+const colorPieza = (p) => COLOR[p] || "var(--c-otro)";
+
+// Todo lo que viene de la base entra como texto (textContent), nunca como HTML.
+function h(tag, attrs, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) k === "class" ? (e.className = v) : e.setAttribute(k, v);
+  e.append(...hijos.flat().filter((x) => x != null).map((x) => (x instanceof Node ? x : String(x))));
+  return e;
+}
+function s(tag, attrs, texto) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (texto != null) e.textContent = texto;
+  return e;
+}
+const vacio = () => h("div", { class: "vacio" }, "Sin defectos");
+
+// ---- Globo al pasar el mouse
+const globo = $("globo");
+function conGlobo(el, texto) {
+  el.addEventListener("pointermove", (ev) => {
+    globo.textContent = texto;
+    globo.hidden = false;
+    const x = Math.min(ev.clientX + 14, innerWidth - globo.offsetWidth - 8);
+    const y = ev.clientY + 16 + globo.offsetHeight > innerHeight ? ev.clientY - globo.offsetHeight - 10 : ev.clientY + 16;
+    globo.style.left = Math.max(8, x) + "px";
+    globo.style.top = Math.max(8, y) + "px";
+  });
+  el.addEventListener("pointerleave", () => { globo.hidden = true; });
+}
+
+// ---- Datos
+let datos = { defectos: [], anterior: null };
+let filas = [];
+const suma = (xs) => xs.reduce((a, x) => a + x.cantidad, 0);
+function contar(xs, clave) {
+  const m = new Map();
+  for (const x of xs) { const k = clave(x); m.set(k, (m.get(k) || 0) + x.cantidad); }
+  return [...m].map(([nombre, n]) => ({ nombre, n })).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre));
+}
+const nombreDefecto = (x) => x.defecto;
+function listaDias() {
+  let d = $("desde").value, a = $("hasta").value;
+  const fs = filas.map((x) => (x.fecha || "").slice(0, 10)).filter(Boolean).sort();
+  if (!d) d = fs[0] || hoy();
+  if (!a) a = fs.at(-1) && fs.at(-1) > hoy() ? fs.at(-1) : hoy();
+  const out = [];
+  for (let x = d; x <= a && out.length < 1000; x = sumar(x, 1)) out.push(x);
+  return out;
+}
+
+// ---- Graficos
+function barras(id, lista, max, color) {
+  const cont = $(id);
+  lista = lista.slice(0, max);
+  if (!lista.length) return cont.replaceChildren(vacio());
+  const tope = lista[0] ? Math.max(...lista.map((x) => x.n)) : 1;
+  const total = suma(filas);
+  const g = h("div", { class: "barras" });
+  for (const x of lista) {
+    const i = h("i");
+    i.style.width = (x.n / tope) * 82 + "%";
+    if (color) i.style.background = color(x.nombre);
+    const p = h("div", { class: "p" }, i, h("b", {}, fmt(x.n)));
+    conGlobo(p, x.nombre + "\n" + fmt(x.n) + " defectos (" + Math.round((x.n / total) * 100) + "%)");
+    g.append(h("div", { class: "n" }, x.nombre), p);
+  }
+  cont.replaceChildren(g);
+}
+function escala(max) {
+  if (max <= 5) return { tope: Math.max(1, max), paso: 1 };
+  const pot = Math.pow(10, Math.floor(Math.log10(max)));
+  const paso = [0.2, 0.5, 1, 2].map((k) => k * pot).find((k) => max / k <= 5 && k >= 1) || pot;
+  return { tope: Math.ceil(max / paso) * paso, paso };
+}
+// Columnas apiladas (series = [{nombre, color}], valor(i, serie))
+function columnas(id, etiquetas, series, valor, alto, globoTxt) {
+  const cont = $(id);
+  const tot = etiquetas.map((_, i) => series.reduce((a, x) => a + valor(i, x.nombre), 0));
+  if (!tot.some((t) => t > 0)) return cont.replaceChildren(vacio());
+  const W = Math.max(280, cont.clientWidth || 600), H = alto, mi = 34, md = 6, ma = 18, mb = 24;
+  const { tope, paso } = escala(Math.max(...tot));
+  const y = (v) => ma + (H - ma - mb) * (1 - v / tope);
+  const banda = (W - mi - md) / etiquetas.length;
+  const ancho = Math.max(1.5, Math.min(24, banda * 0.7));
+  const svg = s("svg", { viewBox: "0 0 " + W + " " + H, height: H, role: "img", "aria-label": "Gráfico de columnas: los mismos números están en las tablas de abajo" });
+  for (let v = 0; v <= tope; v += paso) {
+    svg.append(s("line", { x1: mi, x2: W - md, y1: y(v), y2: y(v), stroke: "var(--grilla)" }));
+    svg.append(s("text", { x: mi - 6, y: y(v) + 4, "text-anchor": "end" }, fmt(v)));
+  }
+  const cada = Math.max(1, Math.ceil(44 / banda));
+  etiquetas.forEach((et, i) => {
+    const cx = mi + banda * (i + 0.5);
+    let base = 0;
+    const vivos = series.filter((x) => valor(i, x.nombre) > 0);
+    vivos.forEach((x, k) => {
+      const v = valor(i, x.nombre), y1 = y(base + v), y0 = y(base) - (k > 0 ? 2 : 0), alt = Math.max(1, y0 - y1);
+      const r = k === vivos.length - 1 ? Math.min(4, alt, ancho / 2) : 0, l = cx - ancho / 2, d = cx + ancho / 2;
+      svg.append(s("path", { d: "M" + l + " " + y0 + "V" + (y1 + r) + "Q" + l + " " + y1 + " " + (l + r) + " " + y1 + "H" + (d - r) + "Q" + d + " " + y1 + " " + d + " " + (y1 + r) + "V" + y0 + "Z", fill: x.color }));
+      base += v;
+    });
+    if (tot[i] && banda >= 18) svg.append(s("text", { x: cx, y: y(tot[i]) - 5, "text-anchor": "middle", class: "valor" }, fmt(tot[i])));
+    if (i % cada === 0) svg.append(s("text", { x: cx, y: H - 7, "text-anchor": "middle" }, et));
+    const zona = s("rect", { x: mi + banda * i, y: ma, width: banda, height: H - ma - mb, fill: "transparent" });
+    conGlobo(zona, globoTxt(i, tot[i], vivos));
+    svg.append(zona);
+  });
+  const leyenda = series.length > 1
+    ? h("div", { class: "leyenda" }, series.map((x) => { const i = h("i"); i.style.background = x.color; return h("span", {}, i, x.nombre); }))
+    : null;
+  cont.replaceChildren(...[leyenda, svg].filter(Boolean));
+}
+
+// ---- Tablas
+function region(idTitulo, tabla) { return h("div", { class: "tabla", tabindex: "0", role: "region", "aria-labelledby": idTitulo }, tabla); }
+function matriz(id, idTitulo, encabezado, clave, dias) {
+  const cont = $(id);
+  if (!filas.length) return cont.replaceChildren(vacio());
+  // Solo los dias con defectos cuando el rango es largo, para que se pueda leer.
+  const conDatos = new Set(filas.map((x) => x.fecha.slice(0, 10)));
+  const cols = dias.length > 31 ? dias.filter((d) => conDatos.has(d)) : dias;
+  const m = new Map();
+  for (const x of filas) {
+    const k = clave(x), d = x.fecha.slice(0, 10);
+    if (!m.has(k)) m.set(k, { total: 0, dia: {} });
+    const r = m.get(k);
+    r.total += x.cantidad;
+    r.dia[d] = (r.dia[d] || 0) + x.cantidad;
+  }
+  const rows = [...m].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
+  const max = Math.max(...rows.flatMap(([, r]) => Object.values(r.dia)));
+  const celda = (v) => {
+    const td = h("td", { class: v ? null : "cero" }, v ? fmt(v) : "·");
+    if (v) td.style.background = "color-mix(in srgb, var(--acento) " + Math.round(8 + 34 * (v / max)) + "%, white)";
+    return td;
+  };
+  const t = h("table", { class: "matriz" },
+    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, encabezado), cols.map((d) => h("th", { scope: "col" }, ddmm(d))), h("th", { scope: "col" }, "TOTAL"))),
+    h("tbody", {}, rows.map(([k, r]) => h("tr", {}, h("th", { scope: "row" }, k), cols.map((d) => celda(r.dia[d] || 0)), h("td", { class: "total" }, fmt(r.total))))),
+    h("tfoot", {}, h("tr", {}, h("th", { scope: "row" }, "TOTAL DÍA"), cols.map((d) => h("td", {}, fmt(suma(filas.filter((x) => x.fecha.startsWith(d)))))), h("td", {}, fmt(suma(filas))))));
+  cont.replaceChildren(region(idTitulo, t));
+}
+const rangoChip = (r) => (r ? h("span", { class: "rango " + r, title: "Rango " + r }, r) : "-");
+
+function dibujar() {
+  const sel = [...document.querySelectorAll("select[data-campo]")].filter((x) => x.value);
+  filas = datos.defectos.filter((x) => x.fecha && sel.every((f) => x[f.dataset.campo] === f.value));
+  const dias = listaDias(), total = suma(filas);
+
+  // KPIs. La comparacion solo vale sin otros filtros: el servidor cuenta todo el periodo.
+  const nEst = (...e) => suma(filas.filter((x) => e.includes(x.estado)));
+  let delta = "";
+  if (datos.anterior != null && !sel.length) {
+    const dif = filas.length - datos.anterior;
+    delta = datos.anterior ? (dif <= 0 ? "▼ " : "▲ ") + Math.abs(Math.round((dif / datos.anterior) * 100)) + "% vs. período anterior (" + fmt(datos.anterior) + ")" : "período anterior: 0";
+  }
+  const activos = new Set(filas.map((x) => x.fecha.slice(0, 10))).size;
+  const k = [
+    ["TOTAL DEFECTOS", total, "#64748b", delta],
+    ["PIEZAS CON DEFECTO", new Set(filas.map((x) => x.qr)).size, "#2a78d6", ""],
+    ["PENDIENTES", nEst("PENDIENTE"), "#ea580c", ""],
+    ["RETRABAJADOS / CAMBIADOS", nEst("RETRABAJADO", "REPARADO", "CAMBIADO"), "#0891b2", "esperan validación"],
+    ["VALIDADOS", nEst("VALIDADO"), "#15803d", ""],
+    ["RANGO A", suma(filas.filter((x) => x.rango === "A")), "#dc2626", ""],
+    ["PROMEDIO POR DÍA", activos ? Math.round(total / activos) : 0, "#64748b", activos + " día(s) con defectos"],
+  ];
+  $("kpis").replaceChildren(...k.map(([n, v, c, nota]) => { const e = h("div", { class: "kpi" }, h("b", {}, fmt(v)), h("span", {}, n), h("small", {}, nota)); e.style.setProperty("--b", c); return e; }));
+
+  // Por dia, apilado por pieza (el color sigue a la pieza aunque se filtre)
+  const presentes = new Set(filas.map((x) => x.pieza));
+  const series = [...PIEZAS, ...[...presentes].filter((p) => !PIEZAS.includes(p))].filter((p) => presentes.has(p)).map((p) => ({ nombre: p, color: colorPieza(p) }));
+  const pd = {};
+  for (const x of filas) { const c = x.fecha.slice(0, 10) + "|" + x.pieza; pd[c] = (pd[c] || 0) + x.cantidad; }
+  const val = (i, p) => pd[dias[i] + "|" + p] || 0;
+  columnas("g-dia", dias.map(ddmm), series, val, 280, (i, t, vivos) => ddmm(dias[i]) + " · " + fmt(t) + " defectos" + vivos.map((x) => "\n" + x.nombre + ": " + fmt(val(i, x.nombre))).join(""));
+
+  barras("g-defecto", contar(filas, nombreDefecto), 12);
+  barras("g-modelo", contar(filas, (x) => x.modelo), 12);
+  barras("g-pieza", contar(filas, (x) => x.pieza), 8, colorPieza);
+  barras("g-estado", contar(filas, (x) => x.estado), 8);
+  barras("g-cargo", contar(filas, (x) => x.cargo), 10);
+  barras("g-puesto", contar(filas, (x) => x.puesto), 10);
+  barras("g-vista", contar(filas, (x) => x.vista || "SIN FOTO"), 8);
+  const horas = Array.from({ length: 24 }, () => 0);
+  for (const x of filas) horas[+x.fecha.slice(11, 13)] += x.cantidad;
+  columnas("g-hora", horas.map((_, i) => p2(i)), [{ nombre: "Defectos", color: "var(--acento)" }], (i) => horas[i], 200, (i, t) => p2(i) + ":00 a " + p2(i) + ":59\n" + fmt(t) + " defectos");
+
+  // Top 3 por pieza
+  $("top3").replaceChildren(...(series.length ? series.map(({ nombre }) => {
+    const xs = filas.filter((x) => x.pieza === nombre);
+    const top = contar(xs, nombreDefecto).slice(0, 3);
+    const rango = (n) => ["A", "B", "C"].find((r) => xs.some((x) => x.defecto === n && x.rango === r));
+    return h("div", { class: "top3" }, h("h3", {}, nombre + " · " + fmt(suma(xs))),
+      h("table", {}, h("tbody", {}, top.map((t) => h("tr", {}, h("td", {}, rangoChip(rango(t.nombre))), h("td", {}, t.nombre), h("td", {}, h("b", {}, fmt(t.n))))))));
+  }) : [vacio()]));
+
+  matriz("m-modelo", "t-modelo", "MODELO", (x) => x.modelo, dias);
+  matriz("m-defecto", "t-defecto", "DEFECTO", nombreDefecto, dias);
+
+  // Detalle
+  const tope = 500;
+  $("n-detalle").textContent = filas.length > tope ? "Se muestran los últimos " + tope + " de " + fmt(filas.length) + ". En EXCEL van todos." : fmt(filas.length) + " registro(s)";
+  $("detalle").replaceChildren(filas.length ? region("t-detalle", h("table", {},
+    h("thead", {}, h("tr", {}, ["FECHA", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
+    h("tbody", {}, filas.slice(0, tope).map((x) => h("tr", {},
+      h("td", {}, ddmm(x.fecha) + "/" + x.fecha.slice(0, 4) + " " + x.fecha.slice(11)), h("td", {}, x.pieza), h("td", {}, x.modelo),
+      h("td", {}, (x.codigo ? x.codigo + " - " : "") + x.defecto), h("td", {}, rangoChip(x.rango)), h("td", {}, x.vista || "-"), h("td", {}, x.qr || "-"),
+      h("td", {}, x.cargo), h("td", {}, x.puesto), h("td", {}, x.estado), h("td", {}, x.reparado || "-"), h("td", {}, x.valido || "-")))))) : vacio());
+
+  const d = $("desde").value, a = $("hasta").value;
+  $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + sel.map((f) => " · " + f.dataset.campo.toUpperCase() + ": " + f.value).join("");
+}
+
+// ---- Filtros
+function llenarSelects() {
+  for (const f of document.querySelectorAll("select[data-campo]")) {
+    const antes = f.value;
+    const ops = [...new Set(datos.defectos.map((x) => x[f.dataset.campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (antes && !ops.includes(antes)) ops.push(antes);
+    f.replaceChildren(h("option", { value: "" }, "TODOS"), ...ops.map((o) => h("option", { value: o }, o)));
+    f.value = antes;
+  }
+}
+let pedido = 0;
+async function cargar() {
+  const n = ++pedido, q = new URLSearchParams();
+  if ($("desde").value) q.set("desde", $("desde").value);
+  if ($("hasta").value) q.set("hasta", $("hasta").value);
+  try {
+    const r = await fetch("/api/eol-door/reporte?" + q, { headers: { Accept: "application/json" } });
+    const j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.message || "Error " + r.status);
+    if (n !== pedido) return; // ya se pidio otro rango
+    datos = j.data;
+    $("actualizado").textContent = "Actualizado " + datos.actualizado.slice(11, 16);
+    $("aviso").hidden = !datos.truncado;
+    $("aviso").textContent = datos.truncado ? "Hay demasiados defectos en el período: se muestran los últimos 20.000. Elegí un rango más corto." : "";
+    llenarSelects();
+    dibujar();
+  } catch (e) {
+    if (n !== pedido) return;
+    $("aviso").hidden = false;
+    $("aviso").textContent = "No se pudo actualizar el reporte (" + e.message + "). Lo que se ve puede estar desactualizado.";
+  }
+}
+function ponerDias(v) {
+  const h0 = hoy();
+  $("hasta").value = v === "0" ? "" : h0;
+  $("desde").value = v === "0" ? "" : v === "mes" ? h0.slice(0, 8) + "01" : sumar(h0, 1 - Number(v));
+  for (const b of $("dias").children) b.setAttribute("aria-pressed", String(b.dataset.dias === v));
+  cargar();
+}
+$("dias").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) ponerDias(b.dataset.dias); });
+for (const id of ["desde", "hasta"]) $(id).addEventListener("change", () => {
+  for (const b of $("dias").children) b.setAttribute("aria-pressed", "false");
+  if ($("desde").value && $("hasta").value && $("desde").value > $("hasta").value) $(id === "desde" ? "hasta" : "desde").value = $(id).value;
+  cargar();
+});
+for (const f of document.querySelectorAll("select[data-campo]")) f.addEventListener("change", dibujar);
+$("filtros").addEventListener("submit", (e) => e.preventDefault());
+$("limpiar").addEventListener("click", () => { for (const f of document.querySelectorAll("select[data-campo]")) f.value = ""; ponerDias("30"); });
+$("imprimir").addEventListener("click", () => print());
+$("excel").addEventListener("click", () => {
+  // ; y BOM: Excel en español lo abre directo. Un texto que empieza con = + - @ se
+  // marca como texto para que Excel no lo tome como formula.
+  const c = (v) => { let t = String(v ?? ""); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replaceAll('"', '""') + '"'; };
+  const lin = [["Fecha", "Pieza", "Modelo", "Código", "Defecto", "Rango", "Cantidad", "Cara", "QR", "Cargó", "Puesto", "Estado", "Resolvió", "Validó"], ...filas.map((x) => [x.fecha, x.pieza, x.modelo, x.codigo, x.defecto, x.rango, x.cantidad, x.vista, x.qr, x.cargo, x.puesto, x.estado, x.reparado, x.valido])];
+  const url = URL.createObjectURL(new Blob(["﻿" + lin.map((l) => l.map(c).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  h("a", { href: url, download: "defectos-door-" + hoy() + ".csv" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
+let redib;
+addEventListener("resize", () => { clearTimeout(redib); redib = setTimeout(dibujar, 150); });
+setInterval(() => { if (!document.hidden) cargar(); }, 60000);
+ponerDias("30");
+</script>
+</body>
+</html>

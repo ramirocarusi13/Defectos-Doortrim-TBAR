@@ -38,7 +38,7 @@ return [
     // en el orden de los horarios de ESA semana. Si un cambio de rotacion no sigue la
     // regla, agregar otro renglon con el lunes desde el que vale.
     'rotacion' => [
-        ['lunes' => '2026-11-30', 'equipos' => ['A', 'B', 'N']],
+        ['lunes' => '2026-11-30', 'equipos' => ['B', 'A', 'N']],
     ],
     'equipos' => ['A' => 'Amarillo', 'B' => 'Blanco', 'N' => 'Naranja'],
 

@@ -422,6 +422,24 @@ export async function guardarPuestoMain(v) {
   }
 }
 
+// Modo escaneo (celular del puesto de armrest / ornamento): no mira tblDoorMain, se
+// escanea a mano. Apagado por defecto: las tablets siguen igual.
+const KEY_ESCANEO = "doortrim_modo_escaneo";
+export async function cargarModoEscaneo() {
+  try {
+    return (await AsyncStorage.getItem(KEY_ESCANEO)) === "1";
+  } catch (e) {
+    return false;
+  }
+}
+export async function guardarModoEscaneo(activo) {
+  try {
+    await AsyncStorage.setItem(KEY_ESCANEO, activo ? "1" : "0");
+  } catch (e) {
+    /* vale hasta cerrar la app */
+  }
+}
+
 export function getControlFinal() {
   return get(puestoMain ? `eol-door/control-final?puesto=${encodeURIComponent(puestoMain)}` : "eol-door/control-final");
 }

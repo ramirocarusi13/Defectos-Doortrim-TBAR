@@ -20,7 +20,7 @@ const TOP_ANDROID = Platform.OS === "android" ? RNStatusBar.currentHeight || 0 :
 import SplashTbar from "./src/components/SplashTbar";
 import { StatusBar } from "expo-status-bar";
 import { styles, colors } from "./src/styles";
-import { validarUsuario, getFactoryConfig, cargarServidorGuardado, guardarServidor, cargarPuestoMain, guardarPuestoMain } from "./src/api";
+import { validarUsuario, getFactoryConfig, cargarServidorGuardado, guardarServidor, cargarPuestoMain, guardarPuestoMain, cargarModoEscaneo, guardarModoEscaneo } from "./src/api";
 import { getApiBase } from "./src/config";
 import { esCalidad, esCapacitacion } from "./src/utils";
 import PantallaDoorTrim from "./src/PantallaDoorTrim";
@@ -44,6 +44,8 @@ export default function App() {
   const [showServidor, setShowServidor] = useState(false);
   const [servidorTxt, setServidorTxt] = useState("");
   const [puestoTxt, setPuestoTxt] = useState("1");
+  // null = todavia no se leyo (no se muestra el puesto hasta saberlo).
+  const [escaneo, setEscaneo] = useState(null);
   const [servidorMsg, setServidorMsg] = useState(null);
   const [probandoServidor, setProbandoServidor] = useState(false);
 
@@ -65,6 +67,7 @@ export default function App() {
     const t = setTimeout(() => setSplash(false), 2000);
     borrarSesion();
     cargarPuestoMain().then((p) => setPuestoTxt(p));
+    cargarModoEscaneo().then(setEscaneo);
     cargarServidorGuardado().then((v) => {
       setServidorTxt(v || "");
       getFactoryConfig().then((c) => {
@@ -150,6 +153,7 @@ export default function App() {
   // ---------- LOGIN ----------
   // ---------- CALIDAD SIN LOGIN (pantalla por defecto del puesto) ----------
   if (!user && !conLogin) {
+    if (escaneo === null) return <SafeAreaView style={styles.screen} />;
     return (
       <SafeAreaView style={[styles.screen, { flex: 1, paddingTop: TOP_ANDROID }]}>
         <View style={{ flex: 1 }}>
@@ -157,6 +161,7 @@ export default function App() {
             <PantallaDoorTrim
               user={USUARIO_PUESTO}
               config={config}
+              escaneo={escaneo}
               onLogout={() => {
                 setError(null);
                 setConLogin(true);
@@ -216,6 +221,18 @@ export default function App() {
                 placeholderTextColor="#9ca3af"
                 keyboardType="number-pad"
               />
+              <TouchableOpacity
+                onPress={() => {
+                  const nuevo = !escaneo;
+                  setEscaneo(nuevo);
+                  guardarModoEscaneo(nuevo);
+                }}
+                style={{ marginTop: 10, paddingVertical: 10, borderRadius: 6, backgroundColor: escaneo ? colors.green : "#374151" }}
+              >
+                <Text style={{ color: escaneo ? "#000" : "#fff", fontWeight: "bold", textAlign: "center", fontSize: 15 }}>
+                  MODO ESCANEO (celular): {escaneo ? "SÍ" : "NO"}
+                </Text>
+              </TouchableOpacity>
               {servidorMsg ? <Text style={{ color: "#fbbf24", fontSize: 15, marginTop: 8 }}>{servidorMsg}</Text> : null}
               <View style={{ flexDirection: "row", marginTop: 16 }}>
                 <TouchableOpacity

@@ -98,6 +98,15 @@ class DoorQrService
         if (!$datos['codigo']) {
             $datos['codigo'] = self::modeloDeFoto($modelos, $datos);
         }
+        // Fotos reales de QC de ese SD, posicion y mano (importar-fotos-qc.php): si
+        // estan, mandan sobre las demas. Solo cambia la foto, no el nombre.
+        $real = implode(' ', array_filter(['REAL', $datos['sd_qr'], $datos['posicion'] ?? null, $datos['mano'] ?? null]));
+        foreach ($modelos as $m) {
+            if (($m['active'] ?? true) !== false && ($m['code'] ?? '') === $real && isset($conFoto[$m['id'] ?? ''])) {
+                $datos['codigo'] = $real;
+                break;
+            }
+        }
         $datos['candidatos']  = array_map(fn ($m) => [
             'codigo'       => $m['code'] ?? null,
             'descripcion'  => $m['name'] ?? null,

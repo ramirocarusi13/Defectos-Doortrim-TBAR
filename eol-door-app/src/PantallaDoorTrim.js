@@ -12,7 +12,9 @@ import {
   Keyboard,
   useWindowDimensions,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";import { styles, colors } from "./styles";
+import { StatusBar } from "expo-status-bar";
+import * as ScreenOrientation from "expo-screen-orientation";
+import { styles, colors } from "./styles";
 import {
   interpretarQrDoor,
   getControlFinal,
@@ -38,6 +40,15 @@ function esDeMiLado(qr) {
   const m = String(qr || "").toUpperCase().match(/\|\s*(FR|RR)\s*\|\s*(LH|RH)\b/);
   return !mios || !m || mios.includes(`${m[1]} ${m[2]}`);
 }
+
+// Modelos del puesto que escanea: "NP <SD> <POS> <MANO>" (importar-fotos-qc.php).
+// Solo se controlan esos.
+const esModeloNP = (m) => m?.active !== false && String(m?.id || "").startsWith("model-np-");
+function datosNP(m) {
+  const [, sd, posicion, mano] = String(m?.code || "").split(" ");
+  return { sd, posicion, mano, familia: sd === "ORN" ? "DOOR" : "ARMREST" };
+}
+const nombreNP = (m) => String(m?.code || "").replace("NP ", "").replace("ORN ", "ORNAMENTO ");
 
 // Nombre de lo que dice la etiqueta (D1H FR LH) cuando el servidor no manda
 // "mostrar": si el modelo de foto es de un SD parecido (D1G FR LH), se muestra el
@@ -65,7 +76,7 @@ const STEP_MARCAR = "MARCAR";
 
 const PALETTE = ["F59E0B", "EF4444", "22C55E", "2563EB", "A855F7", "EC4899", "14B8A6", "F97316"];
 
-export default function PantallaDoorTrim({ user, config: configProp, onLogout, textoLogout }) {
+export default function PantallaDoorTrim({ user, config: configProp, onLogout, textoLogout, escaneo = false }) {
   const [config, setConfig] = useState(configProp || null);
   const [step, setStep] = useState(STEP_SET);
   const [qr, setQr] = useState("");
@@ -171,9 +182,24 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     if (step === STEP_SET) focusQr();
   }, [step]);
 
+  // Celular en modo escaneo: vertical para escanear, horizontal para marcar la foto.
+  // Al apagar el modo vuelve a horizontal, como las tablets.
+  useEffect(() => {
+    if (!escaneo) return undefined;
+    const { PORTRAIT_UP, LANDSCAPE } = ScreenOrientation.OrientationLock;
+    ScreenOrientation.lockAsync(step === STEP_MARCAR && !exito ? LANDSCAPE : PORTRAIT_UP).catch(() => {});
+    return undefined;
+  }, [escaneo, step, exito]);
+  useEffect(() => {
+    if (!escaneo) return undefined;
+    return () => {
+      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
+    };
+  }, [escaneo]);
+
   const modelosFiltrados = (() => {
     const q = busquedaModelo.trim().toUpperCase();
-    const activos = (config?.models || []).filter((m) => m.active !== false);
+    const activos = (config?.models || []).filter((m) => (escaneo ? esModeloNP(m) : m.active !== false && !esModeloNP(m) && !String(m.id || "").startsWith("model-dr-")));
     const lista = q
       ? activos.filter((m) => `${m.code || ""} ${m.name || ""} ${m.jitms?.sd || ""}`.toUpperCase().includes(q))
       : activos;
@@ -240,7 +266,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
 
   // ---------- 1. DOOR TRIM ----------
   const buscarSet = async (value) => {
-    if (!esDeMiLado(value)) return;
+    if (!escaneo && !esDeMiLado(value)) return;
     setLoading(true);
     setError(null);
     let cfg = config;
@@ -254,6 +280,19 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     const res = await interpretarQrDoor(value);
     setLoading(false);
     const q = res?.error ? null : res?.data || null;
+    if (escaneo && q) {
+      // Este puesto solo controla sus modelos, con sus propias fotos.
+      const clave = ["NP", q.sd_qr || q.sd, q.posicion, q.mano].filter(Boolean).join(" ");
+      const m = (cfg?.models || []).find((x) => esModeloNP(x) && x.code === clave);
+      if (!m) {
+        setError(`${clave.replace("NP ", "")} NO SE CONTROLA EN ESTE PUESTO`);
+        return;
+      }
+      await abrirSet({ qr: q.qr || value, modelo: nombreNP(m), codigo: m.code, lado: q.mano, secuencia: q.secuencia, ...datosNP(m) }, cfg);
+      const ya = await cargarExistentes(q.qr || value);
+      if (ya.length > 0) setShowExistentes(true);
+      return;
+    }
     if (!q) {
       setQrSinModelo(value);
       setError(res?.message || "Ese QR no es de una pieza de door trim.");
@@ -287,7 +326,12 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
 
   const elegirModelo = async (m) => {
     const qrSet = qrSinModelo;
-    await abrirSet({ modelo: m.code || m.name, codigo: m.code, lado: ladoDeModelo(m) || null, familia: m.jitms?.familia, qr: qrSet });
+    if (escaneo) {
+      const np = datosNP(m);
+      await abrirSet({ qr: qrSet, modelo: nombreNP(m), codigo: m.code, lado: np.mano, ...np });
+    } else {
+      await abrirSet({ modelo: m.code || m.name, codigo: m.code, lado: ladoDeModelo(m) || null, familia: m.jitms?.familia, qr: qrSet });
+    }
     const lista = await cargarExistentes(qrSet);
     if (lista.length > 0) setShowExistentes(true);
   };
@@ -306,7 +350,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     const cat = catalogo || (await cargarCatalogo());
     const candidatas = piezasPara(cat, d.familia);
     // Panel o garnish: ya se sabe la pieza, se pasa directo a marcar el defecto.
-    if (candidatas.length === 1) elegirPieza(candidatas[0]);
+    if (candidatas.length === 1) elegirPieza(d.sd === "ORN" ? { ...candidatas[0], nombre: "ORNAMENTO" } : candidatas[0]);
     else setStep(STEP_PIEZA);
   };
 
@@ -316,7 +360,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     if (scanTimer.current) clearTimeout(scanTimer.current);
     setQr("");
     // Cada tablet es de un lado: un QR del otro lado no se abre (es de la otra tablet).
-    if (!esDeMiLado(value)) return;
+    if (!escaneo && !esDeMiLado(value)) return;
     if (step === STEP_SET) buscarSet(value);
   };
 
@@ -354,7 +398,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     if (step === STEP_SET) setPiezaNueva(null);
   }, [step]);
   useEffect(() => {
-    if (loading || showExistentes || guardando) return undefined;
+    if (escaneo || loading || showExistentes || guardando) return undefined;
     let vivo = true;
     const revisar = async () => {
       const r = await getControlFinal();
@@ -378,7 +422,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       vivo = false;
       clearInterval(t);
     };
-  }, [loading, showExistentes, guardando]);
+  }, [escaneo, loading, showExistentes, guardando]);
 
   // ---------- 3. MARCAR ----------
   const view = views[Math.min(viewIdx, Math.max(0, views.length - 1))] || null;
@@ -440,7 +484,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       linea: setInfo?.linea || (typeof user?.linea === "string" ? user.linea : user?.linea?.codigo),
       user: user?.id,
       usuario_nombre: usuarioPieza || undefined,
-      puesto_nombre: "DOORTRIM",
+      puesto_nombre: escaneo ? "DOOR ESCANEO" : "DOORTRIM",
     });
     setGuardando(false);
     if (res?.error || !res?.data) {
@@ -464,16 +508,18 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
           <Text style={styles.headerTitle}>DOOR TRIM · MARCAR</Text>
         </View>
         <View style={[styles.body, { alignItems: "center", justifyContent: "center" }]}>
-          <View style={{ backgroundColor: colors.green, borderRadius: 12, padding: 24, width: "100%" }}>
-            <Text style={{ color: "#000", fontSize: 26, fontWeight: "bold", textAlign: "center" }}>DEFECTO CARGADO ✓</Text>
-            <Text style={{ color: "#000", fontSize: 18, textAlign: "center", marginTop: 6 }}>
-              {exito.pieza} · {exito.defectos} defecto(s)
-            </Text>
-            <Text style={{ color: "#000", fontSize: 16, textAlign: "center", marginTop: 14 }}>
-              Queda para producción: lo retrabaja o cambia la pieza.
-            </Text>
+          <View
+            style={{
+              backgroundColor: "#15803d",
+              width: Math.min(ventana.width - 32, ventana.height - 200, 420),
+              aspectRatio: 1,
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 16,
+            }}
+          >
+            <Text style={{ color: "#fff", fontSize: 26, fontWeight: "bold", textAlign: "center" }}>DEFECTO CARGADO</Text>
           </View>
-          <Text style={[styles.hint, { marginTop: 20 }]}>Listo para el próximo door trim…</Text>
         </View>
       </SafeAreaView>
     );
@@ -492,9 +538,9 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
     <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: colors.yellow, borderRadius: 6, paddingVertical: 5, paddingHorizontal: 8, marginBottom: 6 }}>
       <Text style={{ color: "#000", fontWeight: "bold", fontSize: 15, flex: 1 }} numberOfLines={horizontal ? 2 : 1}>
         {setInfo?.modelo}
-        {setInfo?.lado ? ` · ${setInfo.lado}` : ""}
+        {setInfo?.lado && !escaneo ? ` · ${setInfo.lado}` : ""}
         {setInfo?.secuencia ? ` · SEC ${setInfo.secuencia}` : ""}
-        {pieza ? ` · ${pieza.nombre}` : ""}
+        {pieza && !escaneo ? ` · ${pieza.nombre}` : ""}
       </Text>
       {piezasCandidatas.length > 1 ? (
         <TouchableOpacity onPress={() => setStep(STEP_PIEZA)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -506,15 +552,15 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
   const navVistas =
     views.length > 0 ? (
       <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
-        <TouchableOpacity onPress={() => goView(-1)} disabled={views.length <= 1} style={[flechaChica, views.length <= 1 && { opacity: 0.4 }]}>
+        <TouchableOpacity onPress={() => goView(-1)} disabled={views.length <= 1} style={[flechaChica, escaneo && { paddingHorizontal: 8 }, views.length <= 1 && { opacity: 0.4 }]}>
           <Text style={arrowTxt}>◀</Text>
         </TouchableOpacity>
-        <Text style={{ flex: 1, textAlign: "center", color: colors.text, fontWeight: "bold", fontSize: 15 }} numberOfLines={2}>
+        <Text style={{ flex: 1, textAlign: "center", color: colors.text, fontWeight: "bold", fontSize: escaneo ? 12 : 15 }} numberOfLines={escaneo ? 3 : 2}>
           {view?.nombre || `Vista ${viewIdx + 1}`}  {viewIdx + 1}/{views.length}
           {marcasVista.length > 0 ? ` · ${marcasVista.length} marca(s)` : ""}
           {fallaSel ? " · tocá la foto" : ""}
         </Text>
-        <TouchableOpacity onPress={() => goView(1)} disabled={views.length <= 1} style={[flechaChica, views.length <= 1 && { opacity: 0.4 }]}>
+        <TouchableOpacity onPress={() => goView(1)} disabled={views.length <= 1} style={[flechaChica, escaneo && { paddingHorizontal: 8 }, views.length <= 1 && { opacity: 0.4 }]}>
           <Text style={arrowTxt}>▶</Text>
         </TouchableOpacity>
       </View>
@@ -588,7 +634,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
           <View style={{ width: Math.min(320, Math.round(ventana.width * 0.3)) }}>
             <View style={[styles.topbar, { marginBottom: 6 }]}>
               <Text style={[styles.userTag, { flexShrink: 1 }]} numberOfLines={1}>
-                {usuarioPieza ? `Cargó: ${usuarioPieza}` : user?.name || user?.email || "Calidad"}
+                {usuarioPieza ? `Cargó: ${usuarioPieza}` : escaneo ? "" : user?.name || user?.email || "Calidad"}
               </Text>
               <TouchableOpacity onPress={pedirCancelar} focusable={false} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <Text style={[styles.userTag, { color: colors.red, fontWeight: "bold" }]}>✕ CANCELAR</Text>
@@ -628,7 +674,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
 
         {step === STEP_SET ? (
           <>
-            <Text style={styles.label}>Escaneá el DOOR TRIM</Text>
+            <Text style={styles.label}>{escaneo ? "Escaneá el ARMREST u ORNAMENTO" : "Escaneá el DOOR TRIM"}</Text>
             <TextInput
               ref={qrRef}
               style={styles.input}

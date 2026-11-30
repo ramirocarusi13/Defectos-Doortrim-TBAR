@@ -134,6 +134,12 @@ export function getConfiguredModelImagesForKanban(kanbanData, config) {
 // las fotos del modelo SD (ej: 67620-0KB80 -> P1A), que son las fotos reales.
 export function vistasDoorTrim(d, cfg) {
   const sinSvg = (vs) => vs.filter((v) => !String(v.imagen || "").startsWith("data:image/svg"));
+  // Fotos propias que manda el codigo: puesto que escanea ("NP A3L FR LH") y fotos
+  // reales de QC ("REAL D3L FR LH"). Un defecto viejo no las trae: sigue con su foto.
+  if (/^(NP|REAL) /.test(String(d?.codigo || ""))) {
+    const propias = sinSvg(getConfiguredModelImagesForKanban({ ...d, modelo: d.codigo }, cfg));
+    if (propias.length > 0) return propias;
+  }
   let vistas = sinSvg(getConfiguredModelImagesForKanban(d, cfg));
   // El modelo guardado es lo que dice la etiqueta (D1H FR LH); la foto puede ser
   // la de un SD parecido, que viene en codigo (D1G FR LH).

@@ -20,6 +20,7 @@
   h1 { margin: 0; color: #fff; text-align: center; font-size: clamp(20px, 3vw, 36px); letter-spacing: .03em; text-wrap: balance; }
   header time { color: #fed7aa; font-size: 12px; text-align: right; min-inline-size: 110px; }
   .tarjeta { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); padding: 12px; margin-block-start: 12px; min-inline-size: 0; }
+  .punto { display: inline-block; inline-size: 12px; block-size: 12px; border-radius: 50%; border: 1px solid #64748b; margin-inline-end: 6px; vertical-align: -1px; }
   .filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; }
   .filtros label, .grupo { display: grid; gap: 3px; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .04em; }
   .botones { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -127,6 +128,7 @@
 
   <div id="aviso" role="status" hidden></div>
   <p class="nota" id="resumen"></p>
+  <p class="nota" id="rotacion"></p>
   <section class="kpis" id="kpis" aria-label="Resumen"></section>
   <section class="tarjeta"><h2>DEFECTOS POR DÍA</h2><div id="g-dia"></div></section>
   <div class="dos">
@@ -135,6 +137,7 @@
   </div>
   <div class="tres">
     <section class="tarjeta"><h2>POR TURNO</h2><div id="g-turno"></div></section>
+    <section class="tarjeta"><h2>POR HORARIO</h2><div id="g-horario"></div></section>
     <section class="tarjeta"><h2>POR PIEZA</h2><div id="g-pieza"></div></section>
     <section class="tarjeta"><h2>POR ESTADO</h2><div id="g-estado"></div></section>
     <section class="tarjeta"><h2>QUIÉN LO CARGÓ</h2><div id="g-cargo"></div></section>
@@ -205,14 +208,20 @@ $("otro").textContent = REPORTE === "armrest" ? "VER DOOR TRIM" : "VER ARMREST /
 $("otro").href = REPORTE === "armrest" ? "/reportes" : "/reportes-armrest";
 
 // ---- Datos
-let datos = { defectos: [], anterior: null, turnos: [] };
-let turno = ""; // "" = los tres
+let datos = { defectos: [], anterior: null, turnos: [], equipos: [], semana: [], semanaProxima: [] };
+let turno = ""; // equipo (color) elegido; "" = los tres
+const COLOR_EQUIPO = { A: "#eab308", B: "#ffffff", N: "#f97316" };
+const punto = (id) => { const i = h("i", { class: "punto", "aria-hidden": "true" }); i.style.background = COLOR_EQUIPO[id] || "#94a3b8"; return i; };
+const nombreEquipo = (id) => datos.equipos.find((e) => e.id === id)?.nombre || "Sin turno";
+const turnoDeEquipo = (id) => datos.semana.find((s) => s.equipo === id)?.turno;
+const textoSemana = (s) => datos.turnos.map((t, i) => nombreEquipo(s.find((x) => x.turno === t.id)?.equipo) + " " + t.nombre.toLowerCase() + " (" + horario(i) + ")").join(" · ");
 const p2h = (n) => p2(n % 24) + ":00";
 const nombreTurno = (id) => datos.turnos.find((t) => t.id === id)?.nombre || "Sin turno";
 const horario = (i) => p2h(datos.turnos[i].desde) + " a " + p2h(datos.turnos[(i + 1) % datos.turnos.length].desde);
 function dibujarTurnos() {
-  const b = (id, txt, tit) => { const x = h("button", { type: "button", "aria-pressed": String(turno === id), title: tit, "data-turno": id }, txt); x.addEventListener("click", () => { turno = id; dibujarTurnos(); dibujar(); $("turnos").querySelector('[aria-pressed="true"]')?.focus(); }); return x; };
-  $("turnos").replaceChildren(b("", "TODOS", "Los tres turnos"), ...datos.turnos.map((t, i) => b(t.id, t.nombre.toUpperCase(), horario(i))));
+  const b = (id, txt, tit) => { const x = h("button", { type: "button", "aria-pressed": String(turno === id), title: tit, "data-turno": id }, id ? punto(id) : null, txt); x.addEventListener("click", () => { turno = id; dibujarTurnos(); dibujar(); $("turnos").querySelector('[aria-pressed="true"]')?.focus(); }); return x; };
+  $("turnos").replaceChildren(b("", "TODOS", "Los tres turnos"), ...datos.equipos.map((e) => b(e.id, e.nombre.toUpperCase(), "Esta semana: " + nombreTurno(turnoDeEquipo(e.id)).toLowerCase())));
+  $("rotacion").replaceChildren(h("b", {}, "Esta semana: "), textoSemana(datos.semana), h("br"), h("b", {}, "La próxima: "), textoSemana(datos.semanaProxima));
 }
 let filas = [];
 const suma = (xs) => xs.reduce((a, x) => a + x.cantidad, 0);
@@ -255,7 +264,7 @@ function barras(id, lista, max, color) {
     if (x.color || color) i.style.background = x.color || color(x.nombre);
     const p = h("div", { class: "p" }, i, h("b", {}, fmt(x.n)));
     conGlobo(p, (x.rango ? "Rango " + x.rango + " · " : "") + x.nombre + "\n" + fmt(x.n) + " defectos (" + Math.round((x.n / total) * 100) + "%)");
-    g.append(h("div", { class: "n" }, x.rango ? [rangoChip(x.rango), " "] : null, x.nombre), p);
+    g.append(h("div", { class: "n" }, x.equipo ? punto(x.equipo) : null, x.rango ? [rangoChip(x.rango), " "] : null, x.nombre), p);
   }
   cont.replaceChildren(g);
 }
@@ -336,7 +345,7 @@ function matriz(id, idTitulo, encabezado, clave, dias, conRango) {
 
 function dibujar() {
   const sel = [...document.querySelectorAll("select[data-campo]")].filter((x) => x.value);
-  filas = datos.defectos.filter((x) => x.fecha && (!turno || x.turno === turno) && sel.every((f) => x[f.dataset.campo] === f.value));
+  filas = datos.defectos.filter((x) => x.fecha && (!turno || x.equipo === turno) && sel.every((f) => x[f.dataset.campo] === f.value));
   // Ya vienen del mas nuevo al mas viejo; el orden por gravedad conserva eso adentro.
   filas.sort((a, b) => gravedad(a.rango) - gravedad(b.rango));
   const dias = listaDias(), total = suma(filas);
@@ -372,7 +381,8 @@ function dibujar() {
   barras("g-defecto", contarDefectos(filas), 12);
   barras("g-modelo", contar(filas, (x) => x.modelo), 12);
   // En el orden del dia y con los tres siempre, aunque alguno este en cero.
-  barras("g-turno", filas.length ? datos.turnos.map((t, i) => ({ nombre: t.nombre + " (" + horario(i) + ")", n: suma(filas.filter((x) => x.turno === t.id)) })) : [], 6);
+  barras("g-turno", filas.length ? datos.equipos.map((e) => ({ nombre: e.nombre, n: suma(filas.filter((x) => x.equipo === e.id)), equipo: e.id })) : [], 6);
+  barras("g-horario", filas.length ? datos.turnos.map((t, i) => ({ nombre: t.nombre + " (" + horario(i) + ")", n: suma(filas.filter((x) => x.turno === t.id)) })) : [], 6);
   barras("g-pieza", contar(filas, (x) => x.pieza), 8, colorPieza);
   barras("g-estado", contar(filas, (x) => x.estado), 8);
   barras("g-cargo", contar(filas, (x) => x.cargo), 10);
@@ -401,12 +411,12 @@ function dibujar() {
   $("detalle").replaceChildren(filas.length ? region("t-detalle", h("table", {},
     h("thead", {}, h("tr", {}, ["FECHA", "TURNO", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
     h("tbody", {}, filas.slice(0, tope).map((x) => h("tr", {},
-      h("td", {}, ddmm(x.fecha) + "/" + x.fecha.slice(0, 4) + " " + x.fecha.slice(11)), h("td", {}, nombreTurno(x.turno)), h("td", {}, x.pieza), h("td", {}, x.modelo),
+      h("td", {}, ddmm(x.fecha) + "/" + x.fecha.slice(0, 4) + " " + x.fecha.slice(11)), h("td", {}, punto(x.equipo), nombreEquipo(x.equipo) + " (" + nombreTurno(x.turno).toLowerCase() + ")"), h("td", {}, x.pieza), h("td", {}, x.modelo),
       h("td", {}, (x.codigo ? x.codigo + " - " : "") + x.defecto), h("td", {}, rangoChip(x.rango)), h("td", {}, x.vista || "-"), h("td", {}, x.qr || "-"),
       h("td", {}, x.cargo), h("td", {}, x.puesto), h("td", {}, x.estado), h("td", {}, x.reparado || "-"), h("td", {}, x.valido || "-")))))) : vacio());
 
   const d = $("desde").value, a = $("hasta").value;
-  $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreTurno(turno) : "Todos") + " (la noche cuenta en el día en que empezó)" + sel.map((f) => " · " + f.dataset.campo.toUpperCase() + ": " + f.value).join("");
+  $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreEquipo(turno) : "Todos") + " (la noche cuenta en el día en que empezó)" + sel.map((f) => " · " + f.dataset.campo.toUpperCase() + ": " + f.value).join("");
 }
 
 // ---- Filtros
@@ -463,7 +473,7 @@ $("excel").addEventListener("click", () => {
   // ; y BOM: Excel en español lo abre directo. Un texto que empieza con = + - @ se
   // marca como texto para que Excel no lo tome como formula.
   const c = (v) => { let t = String(v ?? ""); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replaceAll('"', '""') + '"'; };
-  const lin = [["Fecha", "Jornada", "Turno", "Pieza", "Modelo", "Código", "Defecto", "Rango", "Cantidad", "Cara", "QR", "Cargó", "Puesto", "Estado", "Resolvió", "Validó"], ...filas.map((x) => [x.fecha, x.dia, nombreTurno(x.turno), x.pieza, x.modelo, x.codigo, x.defecto, x.rango, x.cantidad, x.vista, x.qr, x.cargo, x.puesto, x.estado, x.reparado, x.valido])];
+  const lin = [["Fecha", "Jornada", "Turno", "Horario", "Pieza", "Modelo", "Código", "Defecto", "Rango", "Cantidad", "Cara", "QR", "Cargó", "Puesto", "Estado", "Resolvió", "Validó"], ...filas.map((x) => [x.fecha, x.dia, nombreEquipo(x.equipo), nombreTurno(x.turno), x.pieza, x.modelo, x.codigo, x.defecto, x.rango, x.cantidad, x.vista, x.qr, x.cargo, x.puesto, x.estado, x.reparado, x.valido])];
   const url = URL.createObjectURL(new Blob(["﻿" + lin.map((l) => l.map(c).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
   h("a", { href: url, download: "defectos-" + REPORTE + "-" + hoy() + ".csv" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);

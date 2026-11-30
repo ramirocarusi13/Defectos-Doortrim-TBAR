@@ -33,6 +33,15 @@ return [
         ['id' => 'N', 'nombre' => 'Noche', 'desde' => 22],
     ],
 
+    // Equipos (turnos por color) y su rotacion: cada lunes pasan al horario ANTERIOR,
+    // noche -> tarde -> mañana -> noche. 'lunes' es una semana conocida y 'equipos' van
+    // en el orden de los horarios de ESA semana. Si un cambio de rotacion no sigue la
+    // regla, agregar otro renglon con el lunes desde el que vale.
+    'rotacion' => [
+        ['lunes' => '2026-11-30', 'equipos' => ['A', 'B', 'N']],
+    ],
+    'equipos' => ['A' => 'Amarillo', 'B' => 'Blanco', 'N' => 'Naranja'],
+
     // Pagina /defectos: puestos en los que puede salir cada defecto (la app manda el
     // suyo en GET eol-door/defectos?puesto=).
     'puestos_defectos' => [

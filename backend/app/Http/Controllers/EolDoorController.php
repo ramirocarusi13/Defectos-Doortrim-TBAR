@@ -794,7 +794,20 @@ class EolDoorController extends Controller
             }
             return $id;
         };
-        $defectos = $filas->take($max)->map(function ($d) use ($piezas, $turnoDe, $inicio) {
+        // Equipo (color) de un horario en la semana de esa jornada.
+        $rotacion = collect((array) config('door.rotacion'))->sortBy('lunes')->values();
+        $equipoDe = function (string $jornada, string $turno) use ($rotacion, $turnos) {
+            $lunes = \Carbon\Carbon::parse($jornada)->startOfWeek(\Carbon\CarbonInterface::MONDAY)->startOfDay();
+            // La regla vigente: la ultima que empezo; antes de la primera, hacia atras.
+            $regla = $rotacion->last(fn ($r) => $r['lunes'] <= $lunes->format('Y-m-d')) ?? $rotacion->first();
+            $semanas = (int) round(\Carbon\Carbon::parse($regla['lunes'])->startOfDay()->diffInDays($lunes, false) / 7);
+            $n = count($turnos);
+            $puesto = array_search($turno, array_column($turnos, 'id'), true);
+            return $regla['equipos'][((($puesto + $semanas) % $n) + $n) % $n];
+        };
+        $defectos = $filas->take($max)->map(function ($d) use ($piezas, $turnoDe, $inicio, $equipoDe) {
+            $jornada = $d->marcado_at?->copy()->subHours($inicio)->format('Y-m-d');
+            $turno = $d->marcado_at ? $turnoDe((int) $d->marcado_at->format('G')) : null;
             $qr = strtoupper((string) $d->qr);
             $ornamento = str_starts_with((string) $d->codigo, 'NP ORN');
             $modelo = preg_match('/(?:^|[|;\s])([A-Z][A-Z0-9]{1,4})[|;\s]+(FR|RR)[|;\s]+(LH|RH)/', $qr, $m)
@@ -804,8 +817,9 @@ class EolDoorController extends Controller
                 'id'       => (int) $d->id,
                 'qr'       => $d->qr,
                 'fecha'    => optional($d->marcado_at)->format('Y-m-d H:i'),
-                'dia'      => $d->marcado_at?->copy()->subHours($inicio)->format('Y-m-d'),
-                'turno'    => $d->marcado_at ? $turnoDe((int) $d->marcado_at->format('G')) : null,
+                'dia'      => $jornada,
+                'turno'    => $turno,
+                'equipo'   => $turno ? $equipoDe($jornada, $turno) : null,
                 'codigo'   => $d->falla_codigo,
                 'defecto'  => $d->falla_nombre ?: 'SIN DEFINIR',
                 'rango'    => $d->caracteristica,
@@ -821,8 +835,14 @@ class EolDoorController extends Controller
             ];
         })->values();
 
+        $hoy = now()->subHours($inicio);
+        $semana = fn ($dia) => collect($turnos)->map(fn ($t) => ['turno' => $t['id'], 'equipo' => $equipoDe($dia->format('Y-m-d'), $t['id'])])->all();
+
         return response()->json([
             'data' => [
+                'equipos'     => collect((array) config('door.equipos'))->map(fn ($n, $k) => ['id' => $k, 'nombre' => $n])->values(),
+                'semana'      => $semana($hoy),
+                'semanaProxima' => $semana($hoy->copy()->addWeek()),
                 'defectos'    => $defectos,
                 'anterior'    => $anterior,
                 'truncado'    => $truncado,

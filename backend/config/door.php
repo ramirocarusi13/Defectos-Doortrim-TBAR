@@ -24,13 +24,14 @@ return [
         2 => ['FR|RH', 'RR|LH'],
     ],
 
-    // Reportes: turnos por la hora en que se cargo el defecto (hora de inicio). Van en
-    // orden y el ultimo llega hasta que empieza el primero del dia siguiente: esas horas
-    // de la madrugada cuentan en la jornada (dia) en que empezo el turno.
+    // Reportes: turnos por la hora en que se cargo el defecto (horarios de Calidad,
+    // 02/12/2026). Cuenta la hora de INICIO: los minutos entre un turno y el siguiente
+    // (14:34-14:39, 23:13-23:18, 05:55-06:00) van al turno que termina. La madrugada
+    // cuenta en la jornada (dia) en que empezo la noche. 'hasta' es solo para mostrar.
     'turnos' => [
-        ['id' => 'M', 'nombre' => 'Mañana', 'desde' => 6],
-        ['id' => 'T', 'nombre' => 'Tarde', 'desde' => 14],
-        ['id' => 'N', 'nombre' => 'Noche', 'desde' => 22],
+        ['id' => 'M', 'nombre' => 'Mañana', 'desde' => '06:00', 'hasta' => '14:34'],
+        ['id' => 'T', 'nombre' => 'Tarde', 'desde' => '14:39', 'hasta' => '23:13'],
+        ['id' => 'N', 'nombre' => 'Noche', 'desde' => '23:18', 'hasta' => '05:55'],
     ],
 
     // Equipos (turnos por color) y su rotacion: cada lunes pasan al horario ANTERIOR,
@@ -38,7 +39,8 @@ return [
     // en el orden de los horarios de ESA semana. Si un cambio de rotacion no sigue la
     // regla, agregar otro renglon con el lunes desde el que vale.
     'rotacion' => [
-        ['lunes' => '2026-11-30', 'equipos' => ['B', 'A', 'N']],
+        // Semana del 30/11: amarillo mañana, blanco tarde, naranja noche (Calidad, 02/12).
+        ['lunes' => '2026-11-30', 'equipos' => ['A', 'B', 'N']],
     ],
     'equipos' => ['A' => 'Amarillo', 'B' => 'Blanco', 'N' => 'Naranja'],
 

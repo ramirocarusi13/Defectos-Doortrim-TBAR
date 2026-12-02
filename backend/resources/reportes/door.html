@@ -167,7 +167,7 @@ const p2 = (n) => String(n).padStart(2, "0");
 const iso = (d) => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
 const hoy = () => iso(new Date());
 // La jornada actual: antes de que empiece el primer turno sigue siendo la de ayer.
-const jornada = () => { const d = new Date(); d.setHours(d.getHours() - (datos.turnos[0]?.desde ?? 6)); return iso(d); };
+const jornada = () => { const d = new Date(); d.setMinutes(d.getMinutes() - (datos.turnos[0]?.desde_min ?? 360)); return iso(d); };
 const sumar = (s, n) => { const [a, m, d] = s.split("-").map(Number); return iso(new Date(a, m - 1, d + n)); };
 const ddmm = (s) => s.slice(8, 10) + "/" + s.slice(5, 7);
 const PIEZAS = ["PANEL", "ARM REST", "GARNISH", "ORNAMENTO"];
@@ -223,9 +223,8 @@ const COLOR_EQUIPO = { A: "#eab308", B: "#ffffff", N: "#f97316" };
 const punto = (id) => { const i = h("i", { class: "punto", "aria-hidden": "true" }); i.style.background = COLOR_EQUIPO[id] || "#94a3b8"; return i; };
 const nombreEquipo = (id) => datos.equipos.find((e) => e.id === id)?.nombre || "Sin turno";
 const turnoDeEquipo = (id) => datos.semana.find((s) => s.equipo === id)?.turno;
-const p2h = (n) => p2(n % 24) + ":00";
 const nombreTurno = (id) => datos.turnos.find((t) => t.id === id)?.nombre || "Sin turno";
-const horario = (i) => p2h(datos.turnos[i].desde) + " a " + p2h(datos.turnos[(i + 1) % datos.turnos.length].desde);
+const horario = (i) => datos.turnos[i].desde + " a " + datos.turnos[i].hasta;
 function dibujarTurnos() {
   const b = (id, txt, tit) => { const x = h("button", { type: "button", "aria-pressed": String(turno === id), title: tit, "data-turno": id }, id ? punto(id) : null, txt); x.addEventListener("click", () => { turno = id; dibujarTurnos(); dibujar(); $("turnos").querySelector('[aria-pressed="true"]')?.focus(); }); return x; };
   $("turnos").replaceChildren(b("", "TODOS", "Los tres turnos"), ...datos.equipos.map((e) => b(e.id, e.nombre.toUpperCase(), "Esta semana: " + nombreTurno(turnoDeEquipo(e.id)).toLowerCase())));
@@ -395,7 +394,7 @@ function dibujar() {
   barras("g-cargo", contar(filas, (x) => x.cargo), 10);
   barras("g-puesto", contar(filas, (x) => x.puesto), 10);
   barras("g-vista", contar(filas, (x) => x.vista || "SIN FOTO"), 8);
-  const ini = datos.turnos[0]?.desde ?? 6;
+  const ini = Math.floor((datos.turnos[0]?.desde_min ?? 360) / 60);
   const horas = Array.from({ length: 24 }, () => 0);
   for (const x of filas) horas[(+x.fecha.slice(11, 13) - ini + 24) % 24] += x.cantidad;
   const hh = (i) => p2((i + ini) % 24);

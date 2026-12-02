@@ -753,10 +753,12 @@ class EolDoorController extends Controller
             'hasta' => 'nullable|date_format:Y-m-d|after_or_equal:desde',
             'reporte' => 'nullable|in:doortrim,armrest',
         ]);
-        $turnos = array_values((array) config('door.turnos'));
-        $inicio = (int) $turnos[0]['desde'];
-        $desde = !empty($data['desde']) ? \Carbon\Carbon::parse($data['desde'])->startOfDay()->addHours($inicio) : null;
-        $hasta = !empty($data['hasta']) ? \Carbon\Carbon::parse($data['hasta'])->startOfDay()->addDay()->addHours($inicio) : null;
+        // Horarios "HH:MM" -> minutos del dia.
+        $minutos = fn ($hhmm) => (int) substr((string) $hhmm, 0, 2) * 60 + (int) substr((string) $hhmm, 3, 2);
+        $turnos = array_map(fn ($t) => $t + ['desde_min' => $minutos($t['desde'])], array_values((array) config('door.turnos')));
+        $inicio = $turnos[0]['desde_min'];
+        $desde = !empty($data['desde']) ? \Carbon\Carbon::parse($data['desde'])->startOfDay()->addMinutes($inicio) : null;
+        $hasta = !empty($data['hasta']) ? \Carbon\Carbon::parse($data['hasta'])->startOfDay()->addDay()->addMinutes($inicio) : null;
         $max = 20000;
         $delReporte = fn ($q) => ($data['reporte'] ?? 'doortrim') === 'armrest'
             ? $q->where('puesto_nombre', 'DOOR ESCANEO')
@@ -785,10 +787,10 @@ class EolDoorController extends Controller
         }
 
         $piezas = ['PANEL' => 'PANEL', 'ARM_REST' => 'ARM REST', 'GARNISH' => 'GARNISH'];
-        $turnoDe = function (int $hora) use ($turnos) {
+        $turnoDe = function (int $minuto) use ($turnos) {
             $id = end($turnos)['id'];
             foreach ($turnos as $t) {
-                if ($hora >= (int) $t['desde']) {
+                if ($minuto >= $t['desde_min']) {
                     $id = $t['id'];
                 }
             }
@@ -806,8 +808,8 @@ class EolDoorController extends Controller
             return $regla['equipos'][((($puesto + $semanas) % $n) + $n) % $n];
         };
         $defectos = $filas->take($max)->map(function ($d) use ($piezas, $turnoDe, $inicio, $equipoDe) {
-            $jornada = $d->marcado_at?->copy()->subHours($inicio)->format('Y-m-d');
-            $turno = $d->marcado_at ? $turnoDe((int) $d->marcado_at->format('G')) : null;
+            $jornada = $d->marcado_at?->copy()->subMinutes($inicio)->format('Y-m-d');
+            $turno = $d->marcado_at ? $turnoDe((int) $d->marcado_at->format('G') * 60 + (int) $d->marcado_at->format('i')) : null;
             $qr = strtoupper((string) $d->qr);
             $ornamento = str_starts_with((string) $d->codigo, 'NP ORN');
             $modelo = preg_match('/(?:^|[|;\s])([A-Z][A-Z0-9]{1,4})[|;\s]+(FR|RR)[|;\s]+(LH|RH)/', $qr, $m)
@@ -835,7 +837,7 @@ class EolDoorController extends Controller
             ];
         })->values();
 
-        $hoy = now()->subHours($inicio);
+        $hoy = now()->subMinutes($inicio);
         $semana = fn ($dia) => collect($turnos)->map(fn ($t) => ['turno' => $t['id'], 'equipo' => $equipoDe($dia->format('Y-m-d'), $t['id'])])->all();
 
         return response()->json([
@@ -847,7 +849,7 @@ class EolDoorController extends Controller
                 'anterior'    => $anterior,
                 'truncado'    => $truncado,
                 'turnos'      => $turnos,
-                'jornada'     => now()->subHours($inicio)->format('Y-m-d'),
+                'jornada'     => now()->subMinutes($inicio)->format('Y-m-d'),
                 'actualizado' => now()->format('Y-m-d H:i:s'),
             ],
             'error' => false,

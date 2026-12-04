@@ -441,11 +441,12 @@ async function cargar() {
   if ($("desde").value) q.set("desde", $("desde").value);
   if ($("hasta").value) q.set("hasta", $("hasta").value);
   try {
-    const r = await fetch("/api/eol-door/reporte?" + q, { headers: { Accept: "application/json" } });
+    const r = await fetch("/api/eol-door/reporte?" + q, { headers: { Accept: "application/json" }, cache: "no-store" });
     const j = await r.json();
     if (!r.ok || j.error) throw new Error(j.message || "Error " + r.status);
     if (n !== pedido) return; // ya se pidio otro rango
     datos = j.data;
+    version = datos.version;
     for (const x of datos.defectos) x.posicion = posicionDe(x);
     $("actualizado").textContent = "Actualizado " + datos.actualizado.slice(11, 16);
     $("aviso").hidden = !datos.truncado;
@@ -487,7 +488,24 @@ $("excel").addEventListener("click", () => {
 });
 let redib;
 addEventListener("resize", () => { clearTimeout(redib); redib = setTimeout(dibujar, 150); });
-setInterval(() => { if (!document.hidden) cargar(); }, 60000);
+// En vivo: cada 5 s pregunta solo si cambio algo (firma liviana) y recien ahi trae el
+// reporte completo. Al pasar las 06:00 corre el rango de "Hoy / 7 / 30 dias" al dia nuevo.
+let version = null, chequeando = false;
+async function chequear() {
+  if (document.hidden || chequeando) return;
+  chequeando = true;
+  try {
+    const activo = [...$("dias").children].find((b) => b.getAttribute("aria-pressed") === "true");
+    if (activo && activo.dataset.dias !== "0" && $("hasta").value !== jornada()) { ponerDias(activo.dataset.dias); return; }
+    const r = await fetch("/api/eol-door/reporte/version?reporte=" + REPORTE, { headers: { Accept: "application/json" }, cache: "no-store" });
+    const j = await r.json();
+    if (!r.ok || j.error) return;
+    if (j.data.version !== version) await cargar();
+    else if ($("aviso").hidden || datos.truncado) $("actualizado").textContent = "Actualizado " + new Date().toTimeString().slice(0, 5);
+  } catch { /* sin red: se reintenta en el proximo chequeo */ } finally { chequeando = false; }
+}
+setInterval(chequear, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) chequear(); });
 ponerDias("30");
 </script>
 </body>

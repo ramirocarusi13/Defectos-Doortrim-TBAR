@@ -101,6 +101,7 @@ Route::group(['middleware' => ['cors', 'json.response']], function () {
     Route::post('eol-door/qr', [\App\Http\Controllers\EolDoorController::class, 'interpretarQr']);
     Route::get('eol-door/control-final', [\App\Http\Controllers\EolDoorController::class, 'controlFinal']);
     Route::get('eol-door/reporte', [\App\Http\Controllers\EolDoorController::class, 'reporte']);
+    Route::get('eol-door/reporte/version', [\App\Http\Controllers\EolDoorController::class, 'reporteVersion']);
     // App PANEL NG (puestos Produccion 4 / 3): panel NG + reimpresion de etiqueta.
     Route::get('panel-ng/puestos', [\App\Http\Controllers\PanelNgController::class, 'puestos']);
     Route::get('panel-ng', [\App\Http\Controllers\PanelNgController::class, 'listar']);

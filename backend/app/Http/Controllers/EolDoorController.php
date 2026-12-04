@@ -760,6 +760,7 @@ class EolDoorController extends Controller
         $desde = !empty($data['desde']) ? \Carbon\Carbon::parse($data['desde'])->startOfDay()->addMinutes($inicio) : null;
         $hasta = !empty($data['hasta']) ? \Carbon\Carbon::parse($data['hasta'])->startOfDay()->addDay()->addMinutes($inicio) : null;
         $max = 20000;
+        $version = $this->firmaReporte($data['reporte'] ?? 'doortrim');
         $delReporte = fn ($q) => ($data['reporte'] ?? 'doortrim') === 'armrest'
             ? $q->where('puesto_nombre', 'DOOR ESCANEO')
             : $q->where(fn ($w) => $w->whereNull('puesto_nombre')->orWhere('puesto_nombre', '<>', 'DOOR ESCANEO'));
@@ -851,9 +852,33 @@ class EolDoorController extends Controller
                 'turnos'      => $turnos,
                 'jornada'     => now()->subMinutes($inicio)->format('Y-m-d'),
                 'actualizado' => now()->format('Y-m-d H:i:s'),
+                'version'     => $version,
             ],
             'error' => false,
         ]);
+    }
+
+    /**
+     * Firma liviana de los defectos de un reporte: cambia cuando se carga, resuelve,
+     * valida o borra un defecto. La pagina la consulta cada pocos segundos y recien
+     * ahi pide el reporte completo.
+     */
+    public function reporteVersion(Request $request): JsonResponse
+    {
+        $data = $request->validate(['reporte' => 'nullable|in:doortrim,armrest']);
+
+        return response()->json(['data' => ['version' => $this->firmaReporte($data['reporte'] ?? 'doortrim')], 'error' => false]);
+    }
+
+    private function firmaReporte(string $reporte): string
+    {
+        $q = EolDefecto::query()->where('flujo', 'DOOR');
+        $reporte === 'armrest'
+            ? $q->where('puesto_nombre', 'DOOR ESCANEO')
+            : $q->where(fn ($w) => $w->whereNull('puesto_nombre')->orWhere('puesto_nombre', '<>', 'DOOR ESCANEO'));
+        $r = $q->selectRaw('COUNT(*) AS n, MAX(id) AS ultimo, MAX(updated_at) AS cambio')->first();
+
+        return md5($r->n . '|' . $r->ultimo . '|' . $r->cambio);
     }
 
     public function listarDoors(Request $request): JsonResponse

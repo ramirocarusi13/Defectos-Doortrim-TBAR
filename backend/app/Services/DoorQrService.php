@@ -100,11 +100,16 @@ class DoorQrService
         }
         // Fotos reales de QC de ese SD, posicion y mano (importar-fotos-qc.php): si
         // estan, mandan sobre las demas. Solo cambia la foto, no el nombre.
-        $real = implode(' ', array_filter(['REAL', $datos['sd_qr'], $datos['posicion'] ?? null, $datos['mano'] ?? null]));
-        foreach ($modelos as $m) {
-            if (($m['active'] ?? true) !== false && ($m['code'] ?? '') === $real && isset($conFoto[$m['id'] ?? ''])) {
-                $datos['codigo'] = $real;
-                break;
+        // Si QC no mando foto de tablet de ese modelo (ej. armrest A3L), sirven las fotos
+        // reales del puesto del celular ("NP A3L RR RH"), que son mejores que el dibujo.
+        $lado = array_filter([$datos['sd_qr'], $datos['posicion'] ?? null, $datos['mano'] ?? null]);
+        foreach (['REAL', 'NP'] as $prefijo) {
+            $real = implode(' ', array_merge([$prefijo], $lado));
+            foreach ($modelos as $m) {
+                if (($m['active'] ?? true) !== false && ($m['code'] ?? '') === $real && isset($conFoto[$m['id'] ?? ''])) {
+                    $datos['codigo'] = $real;
+                    break 2;
+                }
             }
         }
         $datos['candidatos']  = array_map(fn ($m) => [

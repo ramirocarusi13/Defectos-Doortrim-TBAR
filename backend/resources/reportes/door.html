@@ -135,9 +135,9 @@
   <!-- Solo en el PDF: ahi no salen los filtros -->
   <p class="nota solo-imprimir" id="resumen"></p>
   <section class="kpis" id="kpis" aria-label="Resumen"></section>
-  <section class="tarjeta" id="s-ppm"><h2 id="t-ppm">PPM DE LA LÍNEA</h2>
-    <p class="nota">Piezas con defecto cada millón de piezas escaneadas en la línea. Cada pieza cuenta una vez, en el turno de su primer escaneo.</p>
-    <div class="dos"><div id="ppm-tablas"></div><div><h3 class="sub">PPM POR DÍA</h3><div id="g-ppm"></div></div></div>
+  <section class="tarjeta" id="s-ppm"><h2 id="t-ppm">% DE PIEZAS CON DEFECTO EN LA LÍNEA</h2>
+    <p class="nota">Piezas con defecto sobre las piezas escaneadas en la línea. Cada pieza cuenta una vez, en el turno de su primer escaneo.</p>
+    <div class="dos"><div id="ppm-tablas"></div><div><h3 class="sub">% CON DEFECTO POR DÍA</h3><div id="g-ppm"></div></div></div>
   </section>
   <section class="tarjeta" id="s-posicion"><h2>TOP 3 FR Y RR (críticos primero)</h2><div class="dos" id="top3-posicion"></div></section>
   <section class="tarjeta" id="s-pieza"><h2>TOP 3 (críticos primero)</h2><div class="dos" id="top3"></div></section>
@@ -193,6 +193,8 @@ function s(tag, attrs, texto) {
   if (texto != null) e.textContent = texto;
   return e;
 }
+// Porcentaje con dos decimales: "0,61 %".
+const pctTxt = (v) => (v == null ? "-" : v.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " %");
 const vacio = () => h("div", { class: "vacio" }, "Sin defectos");
 
 // ---- Globo al pasar el mouse
@@ -356,17 +358,17 @@ function matriz(id, idTitulo, encabezado, clave, dias, conRango) {
   cont.replaceChildren(region(idTitulo, t));
 }
 
-// ---- PPM de la linea (solo door trim)
+// ---- % de piezas con defecto en la linea (solo door trim)
 function dibujarPpm(esc, ppmDe, dias) {
   if (!esc) {
     $("ppm-tablas").replaceChildren(h("div", { class: "vacio" }, "No se pudieron leer los escaneos de la línea"));
     $("g-ppm").replaceChildren();
     return;
   }
-  const fila = (titulo, r) => h("tr", {}, h("th", { scope: "row" }, titulo), h("td", {}, fmt(r.n)), h("td", {}, fmt(r.c)), h("td", { class: "total" }, r.ppm == null ? "-" : fmt(r.ppm)));
+  const fila = (titulo, r) => h("tr", {}, h("th", { scope: "row" }, titulo), h("td", {}, fmt(r.n)), h("td", {}, fmt(r.c)), h("td", { class: "total" }, pctTxt(r.pct)));
   const tabla = (id, encabezado, renglones, total) => region(id, h("table", { class: "matriz" },
     h("caption", { id, class: "sub" }, "POR " + encabezado),
-    h("thead", {}, h("tr", {}, [encabezado, "ESCANEADAS", "CON DEFECTO", "PPM"].map((t) => h("th", { scope: "col" }, t)))),
+    h("thead", {}, h("tr", {}, [encabezado, "ESCANEADAS", "CON DEFECTO", "% CON DEFECTO"].map((t) => h("th", { scope: "col" }, t)))),
     h("tbody", {}, renglones),
     h("tfoot", {}, fila("TOTAL", total))));
   const total = ppmDe(filas, esc);
@@ -375,8 +377,8 @@ function dibujarPpm(esc, ppmDe, dias) {
     tabla("t-ppm-pieza", "PIEZA", piezas.map((p) => fila(p, ppmDe(filas.filter((x) => x.pieza === p), esc.filter((e) => e.pieza === p)))), total),
     tabla("t-ppm-turno", "TURNO", datos.equipos.map((e) => fila([punto(e.id), e.nombre], ppmDe(filas.filter((x) => x.equipo === e.id), esc.filter((x) => x.equipo === e.id)))), total));
   const porDia = dias.map((d) => ppmDe(filas.filter((x) => x.dia === d), esc.filter((e) => e.dia === d)));
-  columnas("g-ppm", dias.map(ddmm), [{ nombre: "PPM", color: "#7c3aed" }], (i) => porDia[i].ppm || 0, 240,
-    (i) => ddmm(dias[i]) + " · PPM " + (porDia[i].ppm == null ? "- (sin escaneos)" : fmt(porDia[i].ppm)) + "\n" + fmt(porDia[i].c) + " con defecto de " + fmt(porDia[i].n) + " escaneadas");
+  columnas("g-ppm", dias.map(ddmm), [{ nombre: "% con defecto", color: "#7c3aed" }], (i) => porDia[i].pct || 0, 240,
+    (i) => ddmm(dias[i]) + " · " + (porDia[i].pct == null ? "- (sin escaneos)" : pctTxt(porDia[i].pct) + " con defecto") + "\n" + fmt(porDia[i].c) + " con defecto de " + fmt(porDia[i].n) + " escaneadas");
 }
 
 function dibujar() {
@@ -395,14 +397,14 @@ function dibujar() {
   }
   const activos = new Set(filas.map((x) => x.dia)).size;
   const nRango = (r) => suma(filas.filter((x) => x.rango === r));
-  // PPM: los escaneos se filtran por lo que tienen (turno, pieza, modelo, posicion); los
-  // defectos por todo, asi "DEFECTO: X" da el PPM de ese defecto.
+  // % con defecto: los escaneos se filtran por lo que tienen (turno, pieza, modelo,
+  // posicion); los defectos por todo, asi "DEFECTO: X" da el % de ese defecto.
   const CAMPOS_ESC = ["pieza", "modelo", "posicion"];
   const esc = datos.escaneos ? datos.escaneos.filter((e) => (!turno || e.equipo === turno) && sel.every((f) => !CAMPOS_ESC.includes(f.dataset.campo) || e[f.dataset.campo] === f.value)) : null;
-  const ppmDe = (fs, es) => { const n = es.reduce((a, e) => a + e.n, 0), c = new Set(fs.map((x) => x.qr)).size; return { n, c, ppm: n ? Math.round((c / n) * 1e6) : null }; };
+  const ppmDe = (fs, es) => { const n = es.reduce((a, e) => a + e.n, 0), c = new Set(fs.map((x) => x.qr)).size; return { n, c, pct: n ? Math.round((c / n) * 10000) / 100 : null }; };
   const tot = esc ? ppmDe(filas, esc) : null;
   const kPpm = REPORTE !== "doortrim" ? [] : [
-    ["PPM", !tot ? "SIN DATOS" : tot.ppm ?? "-", "#7c3aed", !tot ? "no se pudo leer la línea" : fmt(tot.c) + " con defecto de " + fmt(tot.n) + " escaneadas"],
+    ["% CON DEFECTO", !tot ? "SIN DATOS" : pctTxt(tot.pct), "#7c3aed", !tot ? "no se pudo leer la línea" : fmt(tot.c) + " con defecto de " + fmt(tot.n) + " escaneadas"],
     ["PIEZAS ESCANEADAS", tot ? tot.n : "-", "#7c3aed", "en la línea"],
   ];
   const k = [

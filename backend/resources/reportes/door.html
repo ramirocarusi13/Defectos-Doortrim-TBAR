@@ -10,9 +10,13 @@
     --fondo: #f1f5f9; --sup: #ffffff; --linea: #e2e8f0; --grilla: #e7ebf0;
     --tinta: #0f172a; --tinta2: #475569; --tinta3: #64748b;
     --marca: #9a3412; --marca-suave: #fff7ed; --acento: #2a78d6; --oscuro: #1e293b;
+    /* Alto minimo de lo que se toca: es un reporte para pantallas tactiles. */
+    --toque: 44px;
     --c-panel: #2a78d6; --c-armrest: #eb6834; --c-garnish: #1baf7a; --c-ornamento: #eda100; --c-otro: #94a3b8;
   }
+  @media (pointer: coarse) { :root { --toque: 48px; } }
   * { box-sizing: border-box; }
+  h1, h2, h3 { text-wrap: balance; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--fondo); color: var(--tinta); font: 14px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
   main { max-inline-size: 1700px; margin-inline: auto; padding: 12px 16px 40px; }
@@ -22,25 +26,67 @@
   header time { color: #fed7aa; font-size: 12px; text-align: right; min-inline-size: 110px; }
   .tarjeta { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); padding: 12px; margin-block-start: 12px; min-inline-size: 0; }
   .punto { display: inline-block; inline-size: 12px; block-size: 12px; border-radius: 50%; border: 1px solid #64748b; margin-inline-end: 6px; vertical-align: -1px; }
-  .filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; }
-  .filtros label, .grupo { display: grid; gap: 3px; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .04em; }
-  .botones { display: flex; gap: 6px; flex-wrap: wrap; }
-  button, select, input { font: inherit; font-size: 14px; color: var(--tinta); border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 6px 10px; min-block-size: 36px; }
-  select { max-inline-size: 190px; }
-  button { font-weight: 600; cursor: pointer; }
-  button:hover { border-color: #f97316; background: var(--marca-suave); }
-  button[aria-pressed="true"] { background: #ffedd5; border-color: #f97316; color: var(--marca); }
-  a.boton { display: inline-flex; align-items: center; min-block-size: 36px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; color: var(--marca); font-weight: 600; text-decoration: none; background: var(--marca-suave); }
-  a.boton:hover { border-color: #f97316; }
+  /* ---- Filtros: arriba periodo, fechas, turno y acciones; abajo los desplegables */
+  .filtros { padding: 14px 16px; border-radius: 10px; border: 1px solid var(--linea); box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
+  .filtros-arriba { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; }
+  fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+  legend, .filtros label { padding: 0; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; text-transform: uppercase; }
+  legend { margin-block-end: 4px; }
+  .filtros label { display: grid; gap: 4px; }
+  button, select, input, a.otro { font: inherit; font-size: 15px; color: var(--tinta); border: 1px solid #cbd5e1; background: #fff; border-radius: 10px; padding: 8px 14px; min-block-size: var(--toque); min-inline-size: var(--toque); touch-action: manipulation; }
+  button { font-weight: 600; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s; }
+  button:active { transform: translateY(1px); }
+  button:hover { border-color: #94a3b8; background: #f8fafc; }
+  /* Grupo de botones pegados (uno elegido a la vez) */
+  .segmentos { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px; background: #eef2f6; border: 1px solid var(--linea); border-radius: 12px; }
+  .segmentos button { border: 0; background: transparent; color: var(--tinta2); padding: 6px 16px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
+  .segmentos button:hover { background: #fff; color: var(--tinta); }
+  .segmentos button[aria-pressed="true"] { background: #fff; color: var(--marca); box-shadow: 0 1px 3px rgb(15 23 42 / .18), inset 0 -2px 0 #f97316; }
+  .fechas { display: flex; gap: 8px; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+  button.suave { border-color: transparent; background: transparent; color: var(--tinta2); text-decoration: underline; text-underline-offset: 3px; }
+  button.suave:hover { background: #f1f5f9; }
   button.fuerte { background: var(--oscuro); color: #fff; border-color: var(--oscuro); }
+  button.fuerte:hover { background: #334155; }
+  .selects { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); align-items: end; gap: 10px 12px; margin-block-start: 14px; padding-block-start: 14px; border-block-start: 1px solid var(--linea); }
+  .selects select { inline-size: 100%; }
+  /* Desplegable con algo elegido: se marca para ver de un vistazo que hay filtro */
+  .selects select:has(option:checked:not([value=""])) { border-color: #f97316; background: var(--marca-suave); color: var(--marca); font-weight: 600; }
+  a.otro { display: inline-flex; align-items: center; justify-content: center; border-color: #fed7aa; background: var(--marca-suave); color: var(--marca); font-weight: 700; text-decoration: none; text-align: center; line-height: 1.2; }
+  a.otro { gap: 8px; }
+  a.otro::after { content: "→"; }
   :focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
   #aviso { margin-block-start: 12px; padding: 10px 12px; border-radius: 6px; font-weight: 600; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
   #aviso[hidden] { display: none; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block-start: 12px; }
-  .kpi { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); border-block-start: 6px solid var(--b, #94a3b8); padding: 10px; text-align: center; }
-  .kpi b { display: block; font-size: 44px; line-height: 1.05; }
-  .kpi span { font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .04em; }
-  .kpi small { display: block; color: var(--tinta2); font-weight: 600; min-block-size: 1.3em; }
+  /* ---- Tarjetas de indicadores */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-block-start: 12px; }
+  .kpi { --k: #64748b; display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; background: var(--sup); border: 1px solid var(--linea); border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
+  .kpi.ancha { grid-column: span 2; }
+  .kpi-t { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; }
+  .kpi-t i { flex: none; inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--k); }
+  .kpi > b { font-size: 36px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.01em; }
+  .kpi small { color: var(--tinta2); font-size: 12px; font-weight: 500; }
+  .chip { align-self: start; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #f1f5f9; color: var(--tinta2); }
+  .chip.bien { background: #dcfce7; color: #166534; }
+  .chip.mal { background: #fee2e2; color: #991b1b; }
+  .kpi.alerta { background: #fef2f2; border-color: #fca5a5; }
+  .kpi.alerta > b { color: #b91c1c; }
+  /* La principal: % de piezas con defecto de la linea */
+  .kpi.hero { background: linear-gradient(135deg, #1e293b, #334155); border-color: #1e293b; color: #fff; }
+  .kpi.hero .kpi-t { color: #cbd5e1; }
+  .kpi.hero > b { font-size: 48px; }
+  .kpi.hero small { color: #e2e8f0; }
+  .kpi-piezas { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .kpi-piezas li { display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: rgb(255 255 255 / .12); font-size: 12px; }
+  .kpi-piezas b { font-variant-numeric: tabular-nums; }
+  .kpi-piezas i, .kpi-estados i { flex: none; inline-size: 8px; block-size: 8px; border-radius: 50%; }
+  /* Estado de los defectos: barra repartida + los tres numeros */
+  .kpi-barra { display: flex; gap: 2px; block-size: 10px; margin-block: 10px 8px; border-radius: 999px; overflow: hidden; background: #eef2f6; }
+  .kpi-estados { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; font-size: 12px; color: var(--tinta2); }
+  .kpi-estados li { display: flex; align-items: center; gap: 6px; }
+  .kpi-estados b { font-size: 22px; color: var(--tinta); font-variant-numeric: tabular-nums; }
+  @media (max-width: 320px) { .kpi.ancha { grid-column: auto; } }
+  @media (max-width: 440px) { .acciones { display: grid; grid-template-columns: 1fr 1fr; inline-size: 100%; } .acciones .otro, .acciones .fuerte { grid-column: 1 / -1; } .fechas { inline-size: 100%; } .fechas label { flex: 1; } .fechas input { inline-size: 100%; } .kpis { gap: 8px; } .kpi { padding: 12px; } .kpi > b { font-size: 26px !important; } .kpi.hero > b { font-size: 36px !important; } }
   .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 0 12px; }
   .tres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 12px; }
   h2 { margin: 0 0 8px; font-size: 14px; color: var(--tinta2); }
@@ -80,13 +126,14 @@
   .solo-imprimir { display: none; }
   #globo { position: fixed; z-index: 10; pointer-events: none; background: #0f172a; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 12px; max-inline-size: 280px; white-space: pre-line; }
   #globo[hidden] { display: none; }
-  @media (max-width: 700px) { header { grid-template-columns: 1fr; } header img, header time { display: none; } .kpi b { font-size: 34px; } }
+  @media (max-width: 700px) { header { grid-template-columns: 1fr; } header img, header time { display: none; } .kpi > b { font-size: 30px; } .kpi.hero > b { font-size: 40px; } .acciones { margin-inline-start: 0; } }
   @media print {
     @page { size: A4 landscape; margin: 8mm; }
     .no-imprimir { display: none !important; } .solo-imprimir { display: block; }
     body { background: #fff; } main { padding: 0; max-inline-size: none; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .tarjeta, .kpi { box-shadow: none; border-inline: 1px solid var(--linea); border-block-end: 1px solid var(--linea); break-inside: avoid; }
+    .tarjeta { box-shadow: none; border-inline: 1px solid var(--linea); border-block-end: 1px solid var(--linea); break-inside: avoid; }
+    .kpis { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; } .kpi { box-shadow: none; padding: 8px 10px; break-inside: avoid; } .kpi > b { font-size: 24px; } .kpi.hero > b { font-size: 30px; }
     .tarjeta.larga { break-inside: auto; } tr { break-inside: avoid; }
     .tabla { overflow: visible; max-block-size: none; } table { font-size: 9px; } thead { position: static; display: table-header-group; }
     td, th { padding: 2px 4px !important; } .matriz td { min-inline-size: 0 !important; }
@@ -102,32 +149,40 @@
   </header>
 
   <form class="tarjeta filtros no-imprimir" id="filtros">
-    <div class="grupo">DÍAS
-      <div class="botones" id="dias">
-        <button type="button" data-dias="1">HOY</button>
-        <button type="button" data-dias="7">7 DÍAS</button>
-        <button type="button" data-dias="15">15 DÍAS</button>
-        <button type="button" data-dias="30">30 DÍAS</button>
-        <button type="button" data-dias="mes">ESTE MES</button>
-        <button type="button" data-dias="0">TODO</button>
+    <div class="filtros-arriba">
+      <fieldset>
+        <legend>Período</legend>
+        <div class="segmentos" id="dias">
+          <button type="button" data-dias="1">Hoy</button>
+          <button type="button" data-dias="7">7 días</button>
+          <button type="button" data-dias="15">15 días</button>
+          <button type="button" data-dias="30">30 días</button>
+          <button type="button" data-dias="mes">Este mes</button>
+          <button type="button" data-dias="0">Todo</button>
+        </div>
+      </fieldset>
+      <div class="fechas">
+        <label>Desde <input type="date" id="desde"></label>
+        <label>Hasta <input type="date" id="hasta"></label>
+      </div>
+      <fieldset>
+        <legend>Turno</legend>
+        <div class="segmentos" id="turnos"></div>
+      </fieldset>
+      <div class="acciones">
+        <a class="otro" id="otro"></a>
+        <button type="button" id="limpiar" class="suave">Limpiar filtros</button>
+        <button type="button" id="excel">Excel</button>
+        <button type="button" id="imprimir" class="fuerte">Imprimir / PDF</button>
       </div>
     </div>
-    <div class="grupo">TURNO
-      <div class="botones" id="turnos"></div>
-    </div>
-    <label>DESDE <input type="date" id="desde"></label>
-    <label>HASTA <input type="date" id="hasta"></label>
-    <label>PIEZA <select id="f-pieza" data-campo="pieza"></select></label>
-    <label id="l-posicion">POSICIÓN <select id="f-posicion" data-campo="posicion"></select></label>
-    <label>MODELO <select id="f-modelo" data-campo="modelo"></select></label>
-    <label>DEFECTO <select id="f-defecto" data-campo="defecto"></select></label>
-    <label>PUESTO <select id="f-puesto" data-campo="puesto"></select></label>
-    <label>ESTADO <select id="f-estado" data-campo="estado"></select></label>
-    <div class="botones">
-      <button type="button" id="limpiar">LIMPIAR</button>
-      <button type="button" id="excel">EXCEL</button>
-      <button type="button" id="imprimir" class="fuerte">IMPRIMIR / PDF</button>
-      <a class="boton" id="otro"></a>
+    <div class="selects">
+      <label>Pieza <select id="f-pieza" data-campo="pieza"></select></label>
+      <label id="l-posicion">Posición <select id="f-posicion" data-campo="posicion"></select></label>
+      <label>Modelo <select id="f-modelo" data-campo="modelo"></select></label>
+      <label>Defecto <select id="f-defecto" data-campo="defecto"></select></label>
+      <label>Puesto <select id="f-puesto" data-campo="puesto"></select></label>
+      <label>Estado <select id="f-estado" data-campo="estado"></select></label>
     </div>
   </form>
 
@@ -136,7 +191,6 @@
   <p class="nota solo-imprimir" id="resumen"></p>
   <section class="kpis" id="kpis" aria-label="Resumen"></section>
   <section class="tarjeta" id="s-ppm"><h2 id="t-ppm">% DE PIEZAS CON DEFECTO EN LA LÍNEA</h2>
-    <p class="nota">Piezas con defecto sobre las piezas escaneadas en la línea. Cada pieza cuenta una vez, en el turno de su primer escaneo.</p>
     <div class="dos"><div id="ppm-tablas"></div><div><h3 class="sub">% CON DEFECTO POR DÍA</h3><div id="g-ppm"></div></div></div>
   </section>
   <section class="tarjeta" id="s-posicion"><h2>TOP 3 FR Y RR (críticos primero)</h2><div class="dos" id="top3-posicion"></div></section>
@@ -199,16 +253,20 @@ const vacio = () => h("div", { class: "vacio" }, "Sin defectos");
 
 // ---- Globo al pasar el mouse
 const globo = $("globo");
+document.addEventListener("pointerdown", () => { globo.hidden = true; });
+addEventListener("scroll", () => { globo.hidden = true; }, { passive: true });
 function conGlobo(el, texto) {
-  el.addEventListener("pointermove", (ev) => {
+  const mostrar = (ev) => {
     globo.textContent = texto;
     globo.hidden = false;
     const x = Math.min(ev.clientX + 14, innerWidth - globo.offsetWidth - 8);
     const y = ev.clientY + 16 + globo.offsetHeight > innerHeight ? ev.clientY - globo.offsetHeight - 10 : ev.clientY + 16;
     globo.style.left = Math.max(8, x) + "px";
     globo.style.top = Math.max(8, y) + "px";
-  });
-  el.addEventListener("pointerleave", () => { globo.hidden = true; });
+  };
+  el.addEventListener("pointermove", (ev) => { if (ev.pointerType === "mouse") mostrar(ev); });
+  el.addEventListener("pointerdown", (ev) => { if (ev.pointerType !== "mouse") { ev.stopPropagation(); mostrar(ev); } });
+  el.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") globo.hidden = true; });
 }
 
 // Posicion de la pieza, del modelo que dice la etiqueta ("D3H FR LH").
@@ -222,7 +280,7 @@ document.title = REPORTE === "armrest" ? "Reportes Armrest / Ornamento" : "Repor
 $("s-posicion").hidden = $("l-posicion").hidden = REPORTE === "armrest";
 $("s-pieza").hidden = REPORTE !== "armrest";
 $("s-ppm").hidden = REPORTE === "armrest";
-$("otro").textContent = REPORTE === "armrest" ? "VER DOOR TRIM" : "VER ARMREST / ORNAMENTO";
+$("otro").textContent = REPORTE === "armrest" ? "Ver reporte door trim" : "Ver reporte armrest / ornamento";
 $("otro").href = REPORTE === "armrest" ? "/reportes" : "/reportes-armrest";
 
 // ---- Datos
@@ -236,7 +294,7 @@ const nombreTurno = (id) => datos.turnos.find((t) => t.id === id)?.nombre || "Si
 const horario = (i) => datos.turnos[i].desde + " a " + datos.turnos[i].hasta;
 function dibujarTurnos() {
   const b = (id, txt, tit) => { const x = h("button", { type: "button", "aria-pressed": String(turno === id), title: tit, "data-turno": id }, id ? punto(id) : null, txt); x.addEventListener("click", () => { turno = id; dibujarTurnos(); dibujar(); $("turnos").querySelector('[aria-pressed="true"]')?.focus(); }); return x; };
-  $("turnos").replaceChildren(b("", "TODOS", "Los tres turnos"), ...datos.equipos.map((e) => b(e.id, e.nombre.toUpperCase(), "Esta semana: " + nombreTurno(turnoDeEquipo(e.id)).toLowerCase())));
+  $("turnos").replaceChildren(b("", "Todos", "Los tres turnos"), ...datos.equipos.map((e) => b(e.id, e.nombre, "Esta semana: " + nombreTurno(turnoDeEquipo(e.id)).toLowerCase())));
 }
 let filas = [];
 const suma = (xs) => xs.reduce((a, x) => a + x.cantidad, 0);
@@ -390,10 +448,13 @@ function dibujar() {
 
   // KPIs. La comparacion solo vale sin otros filtros: el servidor cuenta todo el periodo.
   const nEst = (...e) => suma(filas.filter((x) => e.includes(x.estado)));
-  let delta = "";
+  // Menos defectos que el periodo anterior = bien (verde); mas = mal (rojo).
+  let delta = null;
   if (datos.anterior != null && !sel.length && !turno) {
     const dif = filas.length - datos.anterior;
-    delta = datos.anterior ? (dif <= 0 ? "▼ " : "▲ ") + Math.abs(Math.round((dif / datos.anterior) * 100)) + "% vs. período anterior (" + fmt(datos.anterior) + ")" : "período anterior: 0";
+    delta = !datos.anterior
+      ? h("span", { class: "chip" }, "período anterior: 0")
+      : h("span", { class: "chip " + (dif <= 0 ? "bien" : "mal") }, (dif <= 0 ? "▼ " : "▲ ") + Math.abs(Math.round((dif / datos.anterior) * 100)) + " % vs. período anterior (" + fmt(datos.anterior) + ")");
   }
   const activos = new Set(filas.map((x) => x.dia)).size;
   const nRango = (r) => suma(filas.filter((x) => x.rango === r));
@@ -403,21 +464,40 @@ function dibujar() {
   const esc = datos.escaneos ? datos.escaneos.filter((e) => (!turno || e.equipo === turno) && sel.every((f) => !CAMPOS_ESC.includes(f.dataset.campo) || e[f.dataset.campo] === f.value)) : null;
   const ppmDe = (fs, es) => { const n = es.reduce((a, e) => a + e.n, 0), c = new Set(fs.map((x) => x.qr)).size; return { n, c, pct: n ? Math.round((c / n) * 10000) / 100 : null }; };
   const tot = esc ? ppmDe(filas, esc) : null;
-  const kPpm = REPORTE !== "doortrim" ? [] : [
-    ["% CON DEFECTO", !tot ? "SIN DATOS" : pctTxt(tot.pct), "#7c3aed", !tot ? "no se pudo leer la línea" : fmt(tot.c) + " con defecto de " + fmt(tot.n) + " escaneadas"],
-    ["PIEZAS ESCANEADAS", tot ? tot.n : "-", "#7c3aed", "en la línea"],
-  ];
-  const k = [
-    ["CRÍTICOS (RANGO A)", nRango("A"), "#dc2626", ""],
-    ...kPpm,
-    ["TOTAL DEFECTOS", total, "#64748b", delta],
-    ["PIEZAS CON DEFECTO", new Set(filas.map((x) => x.qr)).size, "#2a78d6", ""],
-    ["PENDIENTES", nEst("PENDIENTE"), "#ea580c", ""],
-    ["RETRABAJADOS / CAMBIADOS", nEst("RETRABAJADO", "REPARADO", "CAMBIADO"), "#0891b2", "esperan validación"],
-    ["VALIDADOS", nEst("VALIDADO"), "#15803d", ""],
-    ["PROMEDIO POR DÍA", activos ? Math.round(total / activos) : 0, "#64748b", activos + " día(s) con defectos"],
-  ];
-  $("kpis").replaceChildren(...k.map(([n, v, c, nota]) => { const e = h("div", { class: "kpi" }, h("b", {}, typeof v === "number" ? fmt(v) : v), h("span", {}, n), h("small", {}, nota)); e.style.setProperty("--b", c); return e; }));
+  const tarjeta = (titulo, valor, color, { clase = "", nota = null, extra = null } = {}) => {
+    const e = h("article", { class: "kpi " + clase },
+      h("span", { class: "kpi-t" }, h("i", { "aria-hidden": "true" }), titulo),
+      valor == null ? null : h("b", {}, typeof valor === "number" ? fmt(valor) : valor),
+      nota ? h("small", {}, nota) : null, extra);
+    e.style.setProperty("--k", color);
+    return e;
+  };
+  const punteado = (color) => { const i = h("i", { "aria-hidden": "true" }); i.style.background = color; return i; };
+  const k = [];
+  // La principal (door trim): % de piezas con defecto de la linea y el de cada pieza.
+  if (REPORTE === "doortrim") {
+    const porPieza = tot ? PIEZAS.filter((p) => esc.some((e) => e.pieza === p)).map((p) => [p, ppmDe(filas.filter((x) => x.pieza === p), esc.filter((e) => e.pieza === p)).pct]) : [];
+    k.push(tarjeta("% DE PIEZAS CON DEFECTO", !tot ? "Sin datos" : pctTxt(tot.pct), "#a78bfa", {
+      clase: "hero ancha",
+      nota: !tot ? "No se pudieron leer los escaneos de la línea" : fmt(tot.c) + " piezas con defecto de " + fmt(tot.n) + " escaneadas",
+      extra: porPieza.length ? h("ul", { class: "kpi-piezas", "aria-label": "Por pieza" }, porPieza.map(([p, v]) => h("li", {}, punteado(colorPieza(p)), p, " ", h("b", {}, pctTxt(v))))) : null,
+    }));
+  }
+  const criticos = nRango("A");
+  k.push(tarjeta("CRÍTICOS", criticos, "#dc2626", { clase: criticos ? "alerta" : "", nota: criticos ? "rango A · revisar primero" : "rango A · sin críticos" }));
+  k.push(tarjeta("TOTAL DEFECTOS", total, "#64748b", { extra: delta }));
+  // En door trim las piezas con defecto ya estan en la principal.
+  if (REPORTE !== "doortrim") k.push(tarjeta("PIEZAS CON DEFECTO", new Set(filas.map((x) => x.qr)).size, "#2a78d6", { nota: "QR distintos" }));
+  k.push(tarjeta("PROMEDIO POR DÍA", activos ? Math.round(total / activos) : 0, "#64748b", { nota: activos + " día(s) con defectos" }));
+  // Estado: cuanto falta resolver y validar, en una barra repartida.
+  const est = [["Pendientes", nEst("PENDIENTE"), "#ea580c", "Falta retrabajar"], ["Retrabajados", nEst("RETRABAJADO", "REPARADO", "CAMBIADO"), "#0891b2", "Esperan validación"], ["Validados", nEst("VALIDADO"), "#15803d", "Cerrados"]];
+  const barra = h("div", { class: "kpi-barra", role: "img", "aria-label": est.map(([n, v]) => n + ": " + fmt(v)).join(", ") },
+    est.filter(([, v]) => v).map(([n, v, c]) => { const i = h("i", { title: n + ": " + fmt(v) }); i.style.flexGrow = v; i.style.background = c; return i; }));
+  k.push(tarjeta("ESTADO DE LOS DEFECTOS", null, "#0891b2", {
+    clase: "ancha",
+    extra: [barra, h("ul", { class: "kpi-estados" }, est.map(([n, v, c, t]) => h("li", { title: t }, punteado(c), h("b", {}, fmt(v)), n)))],
+  }));
+  $("kpis").replaceChildren(...k);
 
   if (REPORTE === "doortrim") dibujarPpm(esc, ppmDe, dias);
 
@@ -476,7 +556,7 @@ function llenarSelects() {
     const antes = f.value;
     const ops = [...new Set([...datos.defectos, ...(datos.escaneos || [])].map((x) => x[f.dataset.campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     if (antes && !ops.includes(antes)) ops.push(antes);
-    f.replaceChildren(h("option", { value: "" }, "TODOS"), ...ops.map((o) => h("option", { value: o }, o)));
+    f.replaceChildren(h("option", { value: "" }, "Todos"), ...ops.map((o) => h("option", { value: o }, o)));
     f.value = antes;
   }
 }

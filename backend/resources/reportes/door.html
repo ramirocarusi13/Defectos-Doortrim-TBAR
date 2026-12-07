@@ -175,8 +175,6 @@
       <div class="acciones">
         <a class="otro" id="otro"></a>
         <button type="button" id="limpiar" class="suave">Limpiar filtros</button>
-        <button type="button" id="excel">Excel</button>
-        <button type="button" id="imprimir" class="fuerte">Imprimir / PDF</button>
       </div>
     </div>
     <div class="selects">
@@ -541,7 +539,7 @@ function dibujar() {
 
   // Detalle
   const tope = 500;
-  $("n-detalle").textContent = filas.length > tope ? "Se muestran los últimos " + tope + " de " + fmt(filas.length) + ". En EXCEL van todos." : fmt(filas.length) + " registro(s)";
+  $("n-detalle").textContent = filas.length > tope ? "Se muestran los últimos " + tope + " de " + fmt(filas.length) + "." : fmt(filas.length) + " registro(s)";
   $("detalle").replaceChildren(filas.length ? region("t-detalle", h("table", {},
     h("thead", {}, h("tr", {}, ["FECHA", "TURNO", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
     h("tbody", {}, filas.slice(0, tope).map((x) => h("tr", {},
@@ -605,16 +603,6 @@ for (const id of ["desde", "hasta"]) $(id).addEventListener("change", () => {
 for (const f of document.querySelectorAll("select[data-campo]")) f.addEventListener("change", dibujar);
 $("filtros").addEventListener("submit", (e) => e.preventDefault());
 $("limpiar").addEventListener("click", () => { for (const f of document.querySelectorAll("select[data-campo]")) f.value = ""; turno = ""; ponerDias("30"); });
-$("imprimir").addEventListener("click", () => print());
-$("excel").addEventListener("click", () => {
-  // ; y BOM: Excel en español lo abre directo. Un texto que empieza con = + - @ se
-  // marca como texto para que Excel no lo tome como formula.
-  const c = (v) => { let t = String(v ?? ""); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replaceAll('"', '""') + '"'; };
-  const lin = [["Fecha", "Jornada", "Turno", "Horario", "Posición", "Pieza", "Modelo", "Código", "Defecto", "Rango", "Cantidad", "Cara", "QR", "Cargó", "Puesto", "Estado", "Resolvió", "Validó"], ...filas.map((x) => [x.fecha, x.dia, nombreEquipo(x.equipo), nombreTurno(x.turno), x.posicion, x.pieza, x.modelo, x.codigo, x.defecto, x.rango, x.cantidad, x.vista, x.qr, x.cargo, x.puesto, x.estado, x.reparado, x.valido])];
-  const url = URL.createObjectURL(new Blob(["﻿" + lin.map((l) => l.map(c).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
-  h("a", { href: url, download: "defectos-" + REPORTE + "-" + hoy() + ".csv" }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-});
 let redib;
 addEventListener("resize", () => { clearTimeout(redib); redib = setTimeout(dibujar, 150); });
 // En vivo: cada 5 s pregunta solo si cambio algo (firma liviana) y recien ahi trae el

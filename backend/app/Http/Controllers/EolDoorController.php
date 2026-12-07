@@ -813,9 +813,7 @@ class EolDoorController extends Controller
             $turno = $d->marcado_at ? $turnoDe((int) $d->marcado_at->format('G') * 60 + (int) $d->marcado_at->format('i')) : null;
             $qr = strtoupper((string) $d->qr);
             $ornamento = str_starts_with((string) $d->codigo, 'NP ORN');
-            $modelo = preg_match('/(?:^|[|;\s])([A-Z][A-Z0-9]{1,4})[|;\s]+(FR|RR)[|;\s]+(LH|RH)/', $qr, $m)
-                ? "{$m[1]} {$m[2]} {$m[3]}"
-                : (string) $d->modelo;
+            $modelo = self::modeloDelQr($qr) ?: (string) $d->modelo;
             return [
                 'id'       => (int) $d->id,
                 'qr'       => $d->qr,
@@ -838,6 +836,15 @@ class EolDoorController extends Controller
             ];
         })->values();
 
+        // PPM (solo door trim): piezas escaneadas en la linea (tblDoorMain, TB-L, solo
+        // lectura). Cada QR cuenta UNA vez, en la jornada y turno de su PRIMER escaneo;
+        // los re-escaneos no suman. Van agrupados para que la pagina aplique los mismos
+        // filtros que a los defectos (turno, pieza, modelo, posicion).
+        $escaneos = null;
+        if (($data['reporte'] ?? 'doortrim') === 'doortrim') {
+            $escaneos = $this->escaneosLinea($desde, $hasta, $inicio, $turnoDe, $equipoDe);
+        }
+
         $hoy = now()->subMinutes($inicio);
         $semana = fn ($dia) => collect($turnos)->map(fn ($t) => ['turno' => $t['id'], 'equipo' => $equipoDe($dia->format('Y-m-d'), $t['id'])])->all();
 
@@ -853,6 +860,7 @@ class EolDoorController extends Controller
                 'jornada'     => now()->subMinutes($inicio)->format('Y-m-d'),
                 'actualizado' => now()->format('Y-m-d H:i:s'),
                 'version'     => $version,
+                'escaneos'    => $escaneos,
             ],
             'error' => false,
         ]);
@@ -870,6 +878,68 @@ class EolDoorController extends Controller
         return response()->json(['data' => ['version' => $this->firmaReporte($data['reporte'] ?? 'doortrim')], 'error' => false]);
     }
 
+    /**
+     * Piezas escaneadas en la linea, agrupadas por jornada, turno, equipo, pieza y
+     * modelo: [{dia, turno, equipo, pieza, modelo, n}]. null si no se pudo leer TB-L
+     * (la pagina muestra el PPM como "sin datos", no como 0).
+     */
+    private function escaneosLinea(?\Carbon\Carbon $desde, ?\Carbon\Carbon $hasta, int $inicio, callable $turnoDe, callable $equipoDe): ?array
+    {
+        $tabla = (string) config('door.control_final_tabla');
+        if (!preg_match('/^[\[\]\w.\- ]+$/', $tabla)) {
+            return null;
+        }
+        $rango = [];
+        $donde = '';
+        if ($desde) {
+            $donde .= ' AND fecha >= ?';
+            $rango[] = $desde->format('Y-m-d H:i:s');
+        }
+        if ($hasta) {
+            $donde .= ' AND fecha < ?';
+            $rango[] = $hasta->format('Y-m-d H:i:s');
+        }
+        try {
+            // Primer escaneo de cada QR que paso por la linea en el rango.
+            $filas = DB::connection('tbl')->select(
+                "SELECT RTRIM(QR) AS qr, MIN(fecha) AS fecha FROM {$tabla} WITH (NOLOCK)
+                 WHERE RTRIM(QR) IN (SELECT RTRIM(QR) FROM {$tabla} WITH (NOLOCK) WHERE QR IS NOT NULL{$donde})
+                 GROUP BY RTRIM(QR)",
+                $rango
+            );
+        } catch (\Throwable $e) {
+            Log::warning('reporte: no se pudieron leer los escaneos de la linea', ['error' => $e->getMessage()]);
+            return null;
+        }
+        $piezas = ['D' => 'PANEL', 'A' => 'ARM REST', 'G' => 'GARNISH'];
+        $grupos = [];
+        foreach ($filas as $f) {
+            $fecha = \Carbon\Carbon::parse($f->fecha);
+            if (($desde && $fecha->lt($desde)) || ($hasta && $fecha->gte($hasta))) {
+                continue; // ya habia pasado antes del rango: es un re-escaneo
+            }
+            $modelo = self::modeloDelQr((string) $f->qr);
+            if ($modelo === '') {
+                continue; // no es una etiqueta de pieza (pruebas, lecturas cortadas)
+            }
+            $dia = $fecha->copy()->subMinutes($inicio)->format('Y-m-d');
+            $turno = $turnoDe((int) $fecha->format('G') * 60 + (int) $fecha->format('i'));
+            $pieza = $piezas[$modelo[0]] ?? 'SIN PIEZA';
+            $k = "{$dia}|{$turno}|{$modelo}";
+            $grupos[$k] ??= ['dia' => $dia, 'turno' => $turno, 'equipo' => $equipoDe($dia, $turno), 'pieza' => $pieza, 'modelo' => $modelo, 'n' => 0];
+            $grupos[$k]['n']++;
+        }
+        return array_values($grupos);
+    }
+
+    /** "D3H FR LH" de lo que dice la etiqueta, o '' si el QR no lo trae. */
+    private static function modeloDelQr(string $qr): string
+    {
+        return preg_match('/(?:^|[|;\s])([A-Z][A-Z0-9]{1,4})[|;\s]+(FR|RR)[|;\s]+(LH|RH)/', strtoupper($qr), $m)
+            ? "{$m[1]} {$m[2]} {$m[3]}"
+            : '';
+    }
+
     private function firmaReporte(string $reporte): string
     {
         $q = EolDefecto::query()->where('flujo', 'DOOR');
@@ -878,7 +948,17 @@ class EolDoorController extends Controller
             : $q->where(fn ($w) => $w->whereNull('puesto_nombre')->orWhere('puesto_nombre', '<>', 'DOOR ESCANEO'));
         $r = $q->selectRaw('COUNT(*) AS n, MAX(id) AS ultimo, MAX(updated_at) AS cambio')->first();
 
-        return md5($r->n . '|' . $r->ultimo . '|' . $r->cambio);
+        // Door trim: tambien cada escaneo nuevo de la linea, para que el PPM este al dia.
+        $escaneo = '';
+        if ($reporte === 'doortrim' && preg_match('/^[\[\]\w.\- ]+$/', $tabla = (string) config('door.control_final_tabla'))) {
+            try {
+                $escaneo = (string) DB::connection('tbl')->selectOne("SELECT MAX(id) AS id FROM {$tabla} WITH (NOLOCK)")?->id;
+            } catch (\Throwable) {
+                $escaneo = 'sin-linea';
+            }
+        }
+
+        return md5($r->n . '|' . $r->ultimo . '|' . $r->cambio . '|' . $escaneo);
     }
 
     public function listarDoors(Request $request): JsonResponse

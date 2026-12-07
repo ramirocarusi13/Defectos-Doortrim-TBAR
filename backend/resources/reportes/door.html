@@ -23,27 +23,30 @@
   header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; background: #8b1c1c; border-radius: 6px; padding: 8px 12px; }
   header img { justify-self: start; max-inline-size: 100%; object-fit: contain; block-size: 46px; background: #fff; border-radius: 6px; padding: 5px 12px; object-fit: contain; }
   h1 { margin: 0; color: #fff; text-align: center; font-size: clamp(20px, 3vw, 36px); letter-spacing: .03em; text-wrap: balance; }
-  header time { color: #fecaca; font-size: 12px; text-align: right; min-inline-size: 110px; }
+  header time { color: #fecaca; font-size: 12px; text-align: right; min-inline-size: 0; justify-self: end; }
   .tarjeta { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); padding: 12px; margin-block-start: 12px; min-inline-size: 0; }
   .punto { display: inline-block; inline-size: 12px; block-size: 12px; border-radius: 50%; border: 1px solid #64748b; margin-inline-end: 6px; vertical-align: -1px; }
   /* ---- Filtros: arriba periodo, fechas, turno y acciones; abajo los desplegables */
   .filtros { padding: 14px 16px; border-radius: 10px; border: 1px solid var(--linea); box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
   .filtros-arriba { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; }
   fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
-  legend, .filtros label { padding: 0; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; text-transform: uppercase; }
-  legend { margin-block-end: 4px; }
+  legend, .rotulo, .filtros label { padding: 0; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; text-transform: uppercase; }
+  legend, .rotulo { display: block; margin-block-end: 4px; }
   .filtros label { display: grid; gap: 4px; }
-  button, select, input, a.otro { font: inherit; font-size: 15px; color: var(--tinta); border: 1px solid #cbd5e1; background: #fff; border-radius: 10px; padding: 8px 14px; min-block-size: var(--toque); min-inline-size: var(--toque); touch-action: manipulation; }
+  button, select, input { font: inherit; font-size: 15px; color: var(--tinta); border: 1px solid #cbd5e1; background: #fff; border-radius: 10px; padding: 8px 14px; min-block-size: var(--toque); min-inline-size: var(--toque); touch-action: manipulation; }
   button { font-weight: 600; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s; }
   button:active { transform: translateY(1px); }
   button:hover { border-color: #94a3b8; background: #f8fafc; }
   /* Grupo de botones pegados (uno elegido a la vez) */
   .segmentos { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px; background: #eef2f6; border: 1px solid var(--linea); border-radius: 12px; }
+  .segmentos a { display: inline-flex; align-items: center; min-block-size: var(--toque); padding: 6px 16px; border-radius: 9px; color: var(--tinta2); font-weight: 600; font-size: 15px; text-decoration: none; touch-action: manipulation; }
+  .segmentos a:hover { background: #fff; color: var(--tinta); }
+  .segmentos a[aria-current="page"] { background: #fff; color: var(--marca); box-shadow: 0 1px 3px rgb(15 23 42 / .18), inset 0 -2px 0 #f97316; }
   .segmentos button { border: 0; background: transparent; color: var(--tinta2); padding: 6px 16px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
   .segmentos button:hover { background: #fff; color: var(--tinta); }
-  .segmentos button[aria-pressed="true"] { background: #fff; color: var(--marca); box-shadow: 0 1px 3px rgb(15 23 42 / .18), inset 0 -2px 0 #f97316; }
+  .segmentos button[aria-pressed="true"], .segmentos a[aria-current="page"] { background: #fff; color: var(--marca); box-shadow: 0 1px 3px rgb(15 23 42 / .18), inset 0 -2px 0 #f97316; }
   .fechas { display: flex; gap: 8px; }
-  .acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+  .fechas input { min-block-size: calc(var(--toque) + 10px); }
   button.suave { border-color: transparent; background: transparent; color: var(--tinta2); text-decoration: underline; text-underline-offset: 3px; }
   button.suave:hover { background: #f1f5f9; }
   button.fuerte { background: var(--oscuro); color: #fff; border-color: var(--oscuro); }
@@ -52,9 +55,7 @@
   .selects select { inline-size: 100%; }
   /* Desplegable con algo elegido: se marca para ver de un vistazo que hay filtro */
   .selects select:has(option:checked:not([value=""])) { border-color: #f97316; background: var(--marca-suave); color: var(--marca); font-weight: 600; }
-  a.otro { display: inline-flex; align-items: center; justify-content: center; border-color: #fed7aa; background: var(--marca-suave); color: var(--marca); font-weight: 700; text-decoration: none; text-align: center; line-height: 1.2; }
-  a.otro { gap: 8px; }
-  a.otro::after { content: "→"; }
+  #limpiar { justify-self: end; }
   /* Foco: sin el recuadro azul del navegador; un borde naranja suave (sigue visible
      para quien usa teclado). */
   :focus-visible { outline: 2px solid #fb923c; outline-offset: 2px; }
@@ -62,7 +63,7 @@
   #aviso { margin-block-start: 12px; padding: 10px 12px; border-radius: 6px; font-weight: 600; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
   #aviso[hidden] { display: none; }
   /* ---- Tarjetas de indicadores */
-  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-block-start: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-block-start: 12px; }
   .kpi { --k: #64748b; display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; background: var(--sup); border: 1px solid var(--linea); border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
   .kpi.ancha { grid-column: span 2; }
   .kpi-t { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; }
@@ -89,7 +90,7 @@
   .kpi-estados li { display: flex; align-items: center; gap: 6px; }
   .kpi-estados b { font-size: 22px; color: var(--tinta); font-variant-numeric: tabular-nums; }
   @media (max-width: 320px) { .kpi.ancha { grid-column: auto; } }
-  @media (max-width: 440px) { .acciones { display: grid; grid-template-columns: 1fr 1fr; inline-size: 100%; } .acciones .otro, .acciones .fuerte { grid-column: 1 / -1; } .fechas { inline-size: 100%; } .fechas label { flex: 1; } .fechas input { inline-size: 100%; } .kpis { gap: 8px; } .kpi { padding: 12px; } .kpi > b { font-size: 26px !important; } .kpi.hero > b { font-size: 36px !important; } }
+  @media (max-width: 440px) { #reportes { inline-size: 100%; } #reportes a { flex: 1; justify-content: center; } #limpiar { grid-column: 1 / -1; justify-self: center; } .fechas { inline-size: 100%; } .fechas label { flex: 1; } .fechas input { inline-size: 100%; } .kpis { gap: 8px; } .kpi { padding: 12px; } .kpi > b { font-size: 26px !important; } .kpi.hero > b { font-size: 36px !important; } }
   .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 0 12px; }
   .tres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 12px; }
   h2 { margin: 0 0 8px; font-size: 14px; color: var(--tinta2); }
@@ -129,7 +130,7 @@
   .solo-imprimir { display: none; }
   #globo { position: fixed; z-index: 10; pointer-events: none; background: #0f172a; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 12px; max-inline-size: 280px; white-space: pre-line; }
   #globo[hidden] { display: none; }
-  @media (max-width: 700px) { header { grid-template-columns: 1fr; } header img, header time { display: none; } .kpi > b { font-size: 30px; } .kpi.hero > b { font-size: 40px; } .acciones { margin-inline-start: 0; } }
+  @media (max-width: 700px) { header { grid-template-columns: 1fr; } header img, header time { display: none; } .kpi > b { font-size: 30px; } .kpi.hero > b { font-size: 40px; } }
   @media print {
     @page { size: A4 landscape; margin: 8mm; }
     .no-imprimir { display: none !important; } .solo-imprimir { display: block; }
@@ -153,6 +154,13 @@
 
   <form class="tarjeta filtros no-imprimir" id="filtros">
     <div class="filtros-arriba">
+      <div>
+        <span class="rotulo" id="r-reporte">Reporte</span>
+        <nav class="segmentos" id="reportes" aria-labelledby="r-reporte">
+          <a href="/reportes" data-reporte="doortrim">Door trim</a>
+          <a href="/reportes-armrest" data-reporte="armrest">Armrest / Ornamento</a>
+        </nav>
+      </div>
       <fieldset>
         <legend>Período</legend>
         <div class="segmentos" id="dias">
@@ -172,10 +180,6 @@
         <legend>Turno</legend>
         <div class="segmentos" id="turnos"></div>
       </fieldset>
-      <div class="acciones">
-        <a class="otro" id="otro"></a>
-        <button type="button" id="limpiar" class="suave">Limpiar filtros</button>
-      </div>
     </div>
     <div class="selects">
       <label>Pieza <select id="f-pieza" data-campo="pieza"></select></label>
@@ -184,6 +188,7 @@
       <label>Defecto <select id="f-defecto" data-campo="defecto"></select></label>
       <label>Puesto <select id="f-puesto" data-campo="puesto"></select></label>
       <label>Estado <select id="f-estado" data-campo="estado"></select></label>
+      <button type="button" id="limpiar" class="suave">Limpiar filtros</button>
     </div>
   </form>
 
@@ -281,8 +286,7 @@ document.title = REPORTE === "armrest" ? "Reportes Armrest / Ornamento" : "Repor
 $("s-posicion").hidden = $("l-posicion").hidden = REPORTE === "armrest";
 $("s-pieza").hidden = REPORTE !== "armrest";
 $("s-ppm").hidden = REPORTE === "armrest";
-$("otro").textContent = REPORTE === "armrest" ? "Ver reporte door trim" : "Ver reporte armrest / ornamento";
-$("otro").href = REPORTE === "armrest" ? "/reportes" : "/reportes-armrest";
+for (const a of $("reportes").children) if (a.dataset.reporte === REPORTE) a.setAttribute("aria-current", "page");
 
 // ---- Datos
 let datos = { defectos: [], escaneos: [], anterior: null, turnos: [], equipos: [], semana: [], semanaProxima: [] };

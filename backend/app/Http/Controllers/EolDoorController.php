@@ -828,7 +828,10 @@ class EolDoorController extends Controller
                 'pieza'    => $ornamento ? 'ORNAMENTO' : ($piezas[strtoupper((string) $d->tipo)] ?? ((string) $d->tipo ?: 'SIN PIEZA')),
                 'modelo'   => $modelo ?: 'SIN MODELO',
                 'vista'    => $d->vista_nombre,
-                'puesto'   => $d->puesto_nombre ?: 'SIN PUESTO',
+                // Las tablets guardan "DOORTRIM": el puesto (1 o 2) sale del lado del QR.
+                'puesto'   => $d->puesto_nombre === 'DOOR ESCANEO'
+                    ? 'CELULAR'
+                    : (self::puestoDelModelo($modelo) ?? ($d->puesto_nombre ?: 'SIN PUESTO')),
                 'cargo'    => $d->marcado_por_nombre ?: 'SIN NOMBRE',
                 'estado'   => $d->estado ?: 'PENDIENTE',
                 'reparado' => $d->reparado_por_nombre ?: $d->cambiado_por_nombre,
@@ -926,10 +929,27 @@ class EolDoorController extends Controller
             $turno = $turnoDe((int) $fecha->format('G') * 60 + (int) $fecha->format('i'));
             $pieza = $piezas[$modelo[0]] ?? 'SIN PIEZA';
             $k = "{$dia}|{$turno}|{$modelo}";
-            $grupos[$k] ??= ['dia' => $dia, 'turno' => $turno, 'equipo' => $equipoDe($dia, $turno), 'pieza' => $pieza, 'modelo' => $modelo, 'n' => 0];
+            $grupos[$k] ??= ['dia' => $dia, 'turno' => $turno, 'equipo' => $equipoDe($dia, $turno), 'pieza' => $pieza, 'modelo' => $modelo, 'puesto' => self::puestoDelModelo($modelo) ?? 'SIN PUESTO', 'n' => 0];
             $grupos[$k]['n']++;
         }
         return array_values($grupos);
+    }
+
+    /**
+     * "PUESTO 1" / "PUESTO 2" por la posicion y mano del modelo ("D3H FR LH"): cada
+     * tablet ve solo sus lados (door.puestos_lados), asi que el lado dice el puesto.
+     */
+    private static function puestoDelModelo(string $modelo): ?string
+    {
+        if (!preg_match('/ (FR|RR) (LH|RH)$/', $modelo, $m)) {
+            return null;
+        }
+        foreach ((array) config('door.puestos_lados') as $puesto => $lados) {
+            if (in_array("{$m[1]}|{$m[2]}", (array) $lados, true)) {
+                return "PUESTO {$puesto}";
+            }
+        }
+        return null;
     }
 
     /** "D3H FR LH" de lo que dice la etiqueta, o '' si el QR no lo trae. */

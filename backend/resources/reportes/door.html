@@ -462,8 +462,8 @@ function dibujar() {
   const activos = new Set(filas.map((x) => x.dia)).size;
   const nRango = (r) => suma(filas.filter((x) => x.rango === r));
   // % con defecto: los escaneos se filtran por lo que tienen (turno, pieza, modelo,
-  // posicion); los defectos por todo, asi "DEFECTO: X" da el % de ese defecto.
-  const CAMPOS_ESC = ["pieza", "modelo", "posicion"];
+  // posicion, puesto); los defectos por todo, asi "DEFECTO: X" da el % de ese defecto.
+  const CAMPOS_ESC = ["pieza", "modelo", "posicion", "puesto"];
   const esc = datos.escaneos ? datos.escaneos.filter((e) => (!turno || e.equipo === turno) && sel.every((f) => !CAMPOS_ESC.includes(f.dataset.campo) || e[f.dataset.campo] === f.value)) : null;
   const ppmDe = (fs, es) => { const n = es.reduce((a, e) => a + e.n, 0), c = new Set(fs.map((x) => x.qr)).size; return { n, c, pct: n ? Math.round((c / n) * 10000) / 100 : null }; };
   const tot = esc ? ppmDe(filas, esc) : null;

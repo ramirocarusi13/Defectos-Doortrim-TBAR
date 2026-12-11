@@ -81,11 +81,15 @@
   .kpi.hero > b { font-size: 48px; }
   .kpi.hero small { color: #e2e8f0; }
   /* Principal: el % de cada pieza en grande (sin el total) */
-  .kpi-hero-piezas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px 16px; }
-  .kpi-hero-piezas li { display: grid; gap: 2px; }
-  .kpi-hero-piezas span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .05em; color: #cbd5e1; }
-  .kpi-hero-piezas b { font-size: 38px; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .kpi-hero-piezas small { color: #cbd5e1; }
+  /* Sin titulo: los numeros llenan la tarjeta. El tamaño sigue al ancho de la tarjeta (cqi). */
+  .kpi.hero.sin-titulo { justify-content: center; }
+  @media (min-width: 900px) { .kpi.hero.ancha { grid-column: span 3; } }
+  .kpi-hero-piezas { container-type: inline-size; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px 18px; }
+  .kpi-hero-piezas li { display: grid; gap: 2px; min-inline-size: 0; }
+  .kpi-hero-piezas li > span { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; letter-spacing: .05em; color: #cbd5e1; }
+  .kpi-hero-piezas b { font-size: clamp(40px, 10cqi, 92px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.02em; }
+  .kpi-hero-piezas b .pct { font-size: .5em; font-weight: 700; margin-inline-start: .08em; color: #cbd5e1; }
+  .kpi-hero-piezas small { color: #cbd5e1; font-size: 13px; }
   /* Defectos por rango: A (criticos), B y C siempre a la vista */
   .kpi-rangos { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .kpi-rangos li { display: grid; justify-items: start; gap: 2px; }
@@ -542,9 +546,9 @@ function dibujar() {
   const esc = datos.escaneos ? datos.escaneos.filter((e) => (!turno || e.equipo === turno) && sel.every((f) => !CAMPOS_ESC.includes(f.dataset.campo) || e[f.dataset.campo] === f.value)) : null;
   const ppmDe = (fs, es) => { const n = es.reduce((a, e) => a + e.n, 0), c = new Set(fs.map((x) => x.qr)).size; return { n, c, pct: n ? Math.round((c / n) * 10000) / 100 : null }; };
   const tot = esc ? ppmDe(filas, esc) : null;
-  const tarjeta = (titulo, valor, color, { clase = "", nota = null, extra = null } = {}) => {
-    const e = h("article", { class: "kpi " + clase },
-      h("span", { class: "kpi-t" }, h("i", { "aria-hidden": "true" }), titulo),
+  const tarjeta = (titulo, valor, color, { clase = "", nota = null, extra = null, sinTitulo = false } = {}) => {
+    const e = h("article", { class: "kpi " + clase + (sinTitulo ? " sin-titulo" : ""), "aria-label": titulo },
+      sinTitulo ? null : h("span", { class: "kpi-t" }, h("i", { "aria-hidden": "true" }), titulo),
       valor == null ? null : h("b", {}, typeof valor === "number" ? fmt(valor) : valor),
       nota ? h("small", {}, nota) : null, extra);
     e.style.setProperty("--k", color);
@@ -558,9 +562,10 @@ function dibujar() {
     const porPieza = tot ? PIEZAS.filter((p) => esc.some((e) => e.pieza === p)).map((p) => [p, ppmDe(filas.filter((x) => x.pieza === p), esc.filter((e) => e.pieza === p))]) : [];
     k.push(tarjeta("% DE PIEZAS CON DEFECTO", tot ? null : "Sin datos", "#a78bfa", {
       clase: "hero ancha",
+      sinTitulo: !!tot,
       nota: tot ? null : "No se pudieron leer los escaneos de la línea",
       extra: porPieza.length ? h("ul", { class: "kpi-hero-piezas", "aria-label": "Por pieza" }, porPieza.map(([p, r]) =>
-        h("li", {}, h("span", {}, punteado(colorPieza(p)), p), h("b", {}, pctTxt(r.pct)), h("small", {}, fmt(r.c) + " de " + fmt(r.n) + " escaneadas")))) : null,
+        h("li", {}, h("span", {}, punteado(colorPieza(p)), p), h("b", {}, r.pct == null ? "-" : [r.pct.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), h("span", { class: "pct" }, "%")]), h("small", {}, fmt(r.c) + " de " + fmt(r.n) + " escaneadas")))) : null,
     }));
   }
   // Rango A (criticos), B y C siempre a la vista. Sin rango cuenta como C.

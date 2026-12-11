@@ -48,6 +48,8 @@
   @media (prefers-reduced-motion: no-preference) { details::details-content { transition: block-size .25s ease-in-out, content-visibility .25s allow-discrete; } }
   /* Tablas largas plegadas: cerradas son una sola linea */
   .plegable { padding: 0; }
+  /* Dos desplegables lado a lado: cada uno con su alto (abierto uno, cerrado el otro) */
+  .dos.arriba { align-items: start; }
   .plegable > summary { list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-block-size: var(--toque); padding: 6px 12px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--tinta2); touch-action: manipulation; }
   .plegable > summary::-webkit-details-marker { display: none; }
   .plegable > summary:hover { background: #f8fafc; }
@@ -271,8 +273,10 @@
     <section class="tarjeta"><h2>POR CARA DE LA PIEZA</h2><div id="g-vista"></div></section>
   </div>
   <!-- Tablas largas: cerradas, se abren tocando -->
+  <div class="dos arriba">
   <details class="tarjeta larga plegable"><summary><span id="t-modelo">DEFECTOS POR MODELO Y DÍA</span></summary><div class="plegable-cuerpo" id="m-modelo"></div></details>
   <details class="tarjeta larga plegable"><summary><span id="t-defecto">TIPO DE DEFECTO POR DÍA (críticos primero)</span></summary><div class="plegable-cuerpo" id="m-defecto"></div></details>
+  </div>
   <details class="tarjeta larga plegable"><summary><span id="t-detalle">DETALLE</span><span class="nota" id="n-detalle"></span></summary><div class="plegable-cuerpo" id="detalle"></div></details>
 </main>
 <div id="globo" role="tooltip" hidden></div>

@@ -787,7 +787,7 @@ class EolDoorController extends Controller
                 ->count();
         }
 
-        $piezas = ['PANEL' => 'PANEL', 'ARM_REST' => 'ARM REST', 'GARNISH' => 'GARNISH'];
+        $piezas = ['PANEL' => 'PANEL', 'ARM_REST' => 'ARMREST', 'GARNISH' => 'GARNISH'];
         $turnoDe = function (int $minuto) use ($turnos) {
             $id = end($turnos)['id'];
             foreach ($turnos as $t) {
@@ -845,7 +845,7 @@ class EolDoorController extends Controller
         // filtros que a los defectos (turno, pieza, modelo, posicion).
         $escaneos = null;
         if (($data['reporte'] ?? 'doortrim') === 'doortrim') {
-            $escaneos = $this->escaneosLinea($desde, $hasta, $inicio, $turnoDe, $equipoDe);
+            $escaneos = $this->escaneosLinea($desde, $hasta, $inicio, $turnos, $equipoDe);
         }
 
         $hoy = now()->subMinutes($inicio);
@@ -886,51 +886,70 @@ class EolDoorController extends Controller
      * modelo: [{dia, turno, equipo, pieza, modelo, n}]. null si no se pudo leer TB-L
      * (la pagina muestra el PPM como "sin datos", no como 0).
      */
-    private function escaneosLinea(?\Carbon\Carbon $desde, ?\Carbon\Carbon $hasta, int $inicio, callable $turnoDe, callable $equipoDe): ?array
+    private function escaneosLinea(?\Carbon\Carbon $desde, ?\Carbon\Carbon $hasta, int $inicio, array $turnos, callable $equipoDe): ?array
     {
         $tabla = (string) config('door.control_final_tabla');
         if (!preg_match('/^[\[\]\w.\- ]+$/', $tabla)) {
             return null;
         }
+        // Rango sobre el PRIMER escaneo de cada QR (HAVING MIN): un re-escaneo dentro del
+        // rango de una pieza que ya habia pasado antes no cuenta.
         $rango = [];
-        $donde = '';
+        $donde = [];
         if ($desde) {
-            $donde .= ' AND fecha >= ?';
+            $donde[] = 'MIN(fecha) >= ?';
             $rango[] = $desde->format('Y-m-d H:i:s');
         }
         if ($hasta) {
-            $donde .= ' AND fecha < ?';
+            $donde[] = 'MIN(fecha) < ?';
             $rango[] = $hasta->format('Y-m-d H:i:s');
         }
+        $having = $donde ? ' HAVING ' . implode(' AND ', $donde) : '';
+        // Jornada y turno se calculan en SQL Server (mismas reglas que los defectos:
+        // door.turnos), asi vuelven unos cientos de filas agrupadas y no una por pieza.
+        $casos = '';
+        foreach (array_reverse($turnos) as $t) {
+            if (!preg_match('/^[A-Z]$/', (string) $t['id'])) {
+                return null;
+            }
+            $casos .= ' WHEN m >= ' . (int) $t['desde_min'] . " THEN '{$t['id']}'";
+        }
+        $ultimo = (string) end($turnos)['id'];
         try {
-            // Primer escaneo de cada QR que paso por la linea en el rango.
+            // cola = los tres ultimos campos del QR ("D3L|RR|RH"): ahi esta el modelo en
+            // todos los formatos (panel, armrest y garnish).
             $filas = DB::connection('tbl')->select(
-                "SELECT RTRIM(QR) AS qr, MIN(fecha) AS fecha FROM {$tabla} WITH (NOLOCK)
-                 WHERE RTRIM(QR) IN (SELECT RTRIM(QR) FROM {$tabla} WITH (NOLOCK) WHERE QR IS NOT NULL{$donde})
-                 GROUP BY RTRIM(QR)",
+                "SELECT dia, turno, cola, COUNT(*) AS n FROM (
+                    SELECT CONVERT(char(10), DATEADD(minute, -{$inicio}, fecha), 23) AS dia,
+                           CASE{$casos} ELSE '{$ultimo}' END AS turno,
+                           REVERSE(LEFT(r, CASE WHEN p3 > 0 THEN p3 - 1 ELSE LEN(r) END)) AS cola
+                    FROM (
+                        SELECT fecha, r, DATEPART(hour, fecha) * 60 + DATEPART(minute, fecha) AS m,
+                               CHARINDEX('|', r, CHARINDEX('|', r, CHARINDEX('|', r) + 1) + 1) AS p3
+                        FROM (
+                            SELECT MIN(fecha) AS fecha, REVERSE(MAX(RTRIM(QR))) AS r
+                            FROM {$tabla} WITH (NOLOCK) WHERE QR IS NOT NULL GROUP BY QR{$having}
+                        ) a
+                    ) b
+                 ) c GROUP BY dia, turno, cola",
                 $rango
             );
         } catch (\Throwable $e) {
             Log::warning('reporte: no se pudieron leer los escaneos de la linea', ['error' => $e->getMessage()]);
             return null;
         }
-        $piezas = ['D' => 'PANEL', 'A' => 'ARM REST', 'G' => 'GARNISH'];
+        $piezas = ['D' => 'PANEL', 'A' => 'ARMREST', 'G' => 'GARNISH'];
         $grupos = [];
         foreach ($filas as $f) {
-            $fecha = \Carbon\Carbon::parse($f->fecha);
-            if (($desde && $fecha->lt($desde)) || ($hasta && $fecha->gte($hasta))) {
-                continue; // ya habia pasado antes del rango: es un re-escaneo
-            }
-            $modelo = self::modeloDelQr((string) $f->qr);
+            $modelo = self::modeloDelQr((string) $f->cola);
             if ($modelo === '') {
                 continue; // no es una etiqueta de pieza (pruebas, lecturas cortadas)
             }
-            $dia = $fecha->copy()->subMinutes($inicio)->format('Y-m-d');
-            $turno = $turnoDe((int) $fecha->format('G') * 60 + (int) $fecha->format('i'));
-            $pieza = $piezas[$modelo[0]] ?? 'SIN PIEZA';
+            $dia = trim((string) $f->dia);
+            $turno = (string) $f->turno;
             $k = "{$dia}|{$turno}|{$modelo}";
-            $grupos[$k] ??= ['dia' => $dia, 'turno' => $turno, 'equipo' => $equipoDe($dia, $turno), 'pieza' => $pieza, 'modelo' => $modelo, 'puesto' => self::puestoDelModelo($modelo) ?? 'SIN PUESTO', 'n' => 0];
-            $grupos[$k]['n']++;
+            $grupos[$k] ??= ['dia' => $dia, 'turno' => $turno, 'equipo' => $equipoDe($dia, $turno), 'pieza' => $piezas[$modelo[0]] ?? 'SIN PIEZA', 'modelo' => $modelo, 'puesto' => self::puestoDelModelo($modelo) ?? 'SIN PUESTO', 'n' => 0];
+            $grupos[$k]['n'] += (int) $f->n;
         }
         return array_values($grupos);
     }

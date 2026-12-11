@@ -24,10 +24,38 @@
   header img { justify-self: start; max-inline-size: 100%; object-fit: contain; block-size: 46px; background: #fff; border-radius: 6px; padding: 5px 12px; object-fit: contain; }
   h1 { margin: 0; color: #fff; text-align: center; font-size: clamp(20px, 3vw, 36px); letter-spacing: .03em; text-wrap: balance; }
   header time { color: #fecaca; font-size: 12px; text-align: right; min-inline-size: 0; justify-self: end; }
-  .tarjeta { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); padding: 12px; margin-block-start: 12px; min-inline-size: 0; }
+  .tarjeta { background: var(--sup); border-radius: 6px; box-shadow: 0 1px 3px rgb(15 23 42 / .14); padding: 10px 12px; margin-block-start: 10px; min-inline-size: 0; }
   .punto { display: inline-block; inline-size: 12px; block-size: 12px; border-radius: 50%; border: 1px solid #64748b; margin-inline-end: 6px; vertical-align: -1px; }
   /* ---- Filtros: arriba periodo, fechas, turno y acciones; abajo los desplegables */
-  .filtros { padding: 14px 16px; border-radius: 10px; border: 1px solid var(--linea); box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
+  /* Panel de filtros plegable: cerrado es una sola linea con lo que esta elegido */
+  .panel-filtros { padding: 0; border-radius: 10px; border: 1px solid var(--linea); box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
+  .panel-filtros > summary { list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-block-size: calc(var(--toque) + 8px); padding: 6px 16px; cursor: pointer; border-radius: 10px; touch-action: manipulation; user-select: none; }
+  .panel-filtros > summary::-webkit-details-marker { display: none; }
+  .panel-filtros > summary:hover { background: #f8fafc; }
+  .f-titulo { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; color: var(--tinta); }
+  /* Flechita al lado del texto: a la derecha cerrado, abajo abierto */
+  .f-titulo::before { content: ""; flex: none; inline-size: 8px; block-size: 8px; border-inline-end: 2.5px solid currentColor; border-block-end: 2.5px solid currentColor; rotate: -45deg; }
+  .panel-filtros[open] .f-titulo::before { rotate: 45deg; }
+  @media (prefers-reduced-motion: no-preference) { .f-titulo::before { transition: rotate .2s; } }
+  .f-resumen { display: flex; flex-wrap: wrap; gap: 6px; }
+  .f-resumen span { padding: 3px 10px; border-radius: 999px; background: #f1f5f9; color: var(--tinta2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .f-resumen span.activo { background: var(--marca-suave); color: var(--marca); }
+  .panel-filtros[open] > summary { border-block-end: 1px solid var(--linea); border-end-start-radius: 0; border-end-end-radius: 0; }
+  .filtros { padding: 12px 16px 14px; }
+  /* Desplegables (filtros y tablas largas): se abren deslizando donde el navegador lo soporta */
+  details::details-content { interpolate-size: allow-keywords; overflow: clip; contain: layout; }
+  details:not([open])::details-content { block-size: 0; }
+  @media (prefers-reduced-motion: no-preference) { details::details-content { transition: block-size .25s ease-in-out, content-visibility .25s allow-discrete; } }
+  /* Tablas largas plegadas: cerradas son una sola linea */
+  .plegable { padding: 0; }
+  .plegable > summary { list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-block-size: var(--toque); padding: 6px 12px; cursor: pointer; border-radius: 6px; font-size: 14px; font-weight: 700; color: var(--tinta2); touch-action: manipulation; }
+  .plegable > summary::-webkit-details-marker { display: none; }
+  .plegable > summary:hover { background: #f8fafc; }
+  .plegable > summary::before { content: ""; flex: none; inline-size: 7px; block-size: 7px; border-inline-end: 2.5px solid currentColor; border-block-end: 2.5px solid currentColor; rotate: -45deg; margin-inline-end: 2px; }
+  .plegable[open] > summary::before { rotate: 45deg; }
+  @media (prefers-reduced-motion: no-preference) { .plegable > summary::before { transition: rotate .2s; } }
+  .plegable > summary .nota { font-weight: 500; }
+  .plegable-cuerpo { padding: 0 12px 12px; }
   .filtros-arriba { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; }
   fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
   legend, .rotulo, .filtros label { padding: 0; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; text-transform: uppercase; }
@@ -63,7 +91,7 @@
   #aviso { margin-block-start: 12px; padding: 10px 12px; border-radius: 6px; font-weight: 600; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
   #aviso[hidden] { display: none; }
   /* ---- Tarjetas de indicadores */
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-block-start: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin-block-start: 10px; }
   .kpi { --k: #64748b; display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; background: var(--sup); border: 1px solid var(--linea); border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
   .kpi.ancha { grid-column: span 2; }
   .kpi-t { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; }
@@ -112,8 +140,10 @@
   @media (max-width: 440px) { #reportes { inline-size: 100%; } #reportes a { flex: 1; justify-content: center; } #limpiar { grid-column: 1 / -1; justify-self: center; } .fechas { inline-size: 100%; } .fechas label { flex: 1; } .fechas input { inline-size: 100%; } .kpis { gap: 8px; } .kpi { padding: 12px; } .kpi > b { font-size: 26px !important; } .kpi.hero > b { font-size: 36px !important; } }
   .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 0 12px; }
   .tres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 12px; }
+  /* Los graficos chicos: en pantalla grande van los seis en una fila */
+  .seis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 10px; }
   h2 { margin: 0 0 8px; font-size: 14px; color: var(--tinta2); }
-  .vacio { color: var(--tinta3); text-align: center; padding: 40px 0; font-weight: 600; }
+  .vacio { color: var(--tinta3); text-align: center; padding: 20px 0; font-weight: 600; }
   svg { display: block; inline-size: 100%; overflow: visible; }
   svg text { fill: var(--tinta2); font-size: 11px; }
   svg text.valor { fill: var(--tinta); font-weight: 700; }
@@ -155,6 +185,7 @@
   @media print {
     @page { size: A4 landscape; margin: 8mm; }
     .no-imprimir { display: none !important; } .solo-imprimir { display: block; }
+    .plegable > summary::before { display: none; } details::details-content { content-visibility: visible; block-size: auto; }
     body { background: #fff; } main { padding: 0; max-inline-size: none; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .tarjeta { box-shadow: none; border-inline: 1px solid var(--linea); border-block-end: 1px solid var(--linea); break-inside: avoid; }
@@ -173,7 +204,9 @@
     <time id="actualizado"></time>
   </header>
 
-  <form class="tarjeta filtros no-imprimir" id="filtros">
+  <details class="tarjeta panel-filtros no-imprimir" id="panel-filtros">
+  <summary><span class="f-titulo">Filtros</span><span class="f-resumen" id="f-resumen"></span></summary>
+  <form class="filtros" id="filtros">
     <div class="filtros-arriba">
       <div>
         <span class="rotulo" id="r-reporte">Reporte</span>
@@ -212,6 +245,7 @@
       <button type="button" id="limpiar" class="suave">Limpiar filtros</button>
     </div>
   </form>
+  </details>
 
   <div id="aviso" role="status" hidden></div>
   <!-- Solo en el PDF: ahi no salen los filtros -->
@@ -226,7 +260,7 @@
     <section class="tarjeta"><h2>DEFECTOS MÁS REPETIDOS (críticos primero)</h2><div id="g-defecto"></div></section>
     <section class="tarjeta"><h2>POR MODELO</h2><div id="g-modelo"></div></section>
   </div>
-  <div class="tres">
+  <div class="seis">
     <section class="tarjeta"><h2>POR TURNO</h2><div id="g-turno"></div></section>
     <section class="tarjeta"><h2>POR PIEZA</h2><div id="g-pieza"></div></section>
     <section class="tarjeta"><h2>POR ESTADO</h2><div id="g-estado"></div></section>
@@ -234,12 +268,10 @@
     <section class="tarjeta"><h2>POR PUESTO</h2><div id="g-puesto"></div></section>
     <section class="tarjeta"><h2>POR CARA DE LA PIEZA</h2><div id="g-vista"></div></section>
   </div>
-  <section class="tarjeta larga"><h2 id="t-modelo">DEFECTOS POR MODELO Y DÍA</h2><div id="m-modelo"></div></section>
-  <section class="tarjeta larga"><h2 id="t-defecto">TIPO DE DEFECTO POR DÍA (críticos primero)</h2><div id="m-defecto"></div></section>
-  <section class="tarjeta larga">
-    <div class="tapa"><h2 id="t-detalle">DETALLE</h2><span class="nota" id="n-detalle"></span></div>
-    <div id="detalle"></div>
-  </section>
+  <!-- Tablas largas: cerradas, se abren tocando -->
+  <details class="tarjeta larga plegable"><summary><span id="t-modelo">DEFECTOS POR MODELO Y DÍA</span></summary><div class="plegable-cuerpo" id="m-modelo"></div></details>
+  <details class="tarjeta larga plegable"><summary><span id="t-defecto">TIPO DE DEFECTO POR DÍA (críticos primero)</span></summary><div class="plegable-cuerpo" id="m-defecto"></div></details>
+  <details class="tarjeta larga plegable"><summary><span id="t-detalle">DETALLE</span><span class="nota" id="n-detalle"></span></summary><div class="plegable-cuerpo" id="detalle"></div></details>
 </main>
 <div id="globo" role="tooltip" hidden></div>
 
@@ -478,7 +510,7 @@ function graficoMes(id, dias, series, valor, ppm) {
   const tot = dias.map((_, i) => series.reduce((a, x) => a + valor(i, x.nombre), 0));
   const hayPpm = !!ppm && ppm.some((r) => r && r.ppm != null);
   if (!tot.some(Boolean) && !hayPpm) return cont.replaceChildren(vacio());
-  const W = Math.max(320, cont.clientWidth || 700), H = 300, mi = 40, md = hayPpm ? 58 : 8, ma = 22, mb = 26;
+  const W = Math.max(320, cont.clientWidth || 700), H = 230, mi = 40, md = hayPpm ? 58 : 8, ma = 22, mb = 26;
   const e1 = escala(Math.max(1, ...tot));
   const e2 = hayPpm ? escala(Math.max(1, ...ppm.filter((r) => r && r.ppm != null).map((r) => r.ppm))) : null;
   const y1 = (v) => ma + (H - ma - mb) * (1 - v / e1.tope);
@@ -606,15 +638,15 @@ function dibujar() {
   $("t-dia").textContent = (escMes ? "DEFECTOS Y PPM DE " : "DEFECTOS DE ") + new Date(anio, mm - 1, 1).toLocaleDateString("es-AR", { month: "long", year: "numeric" }).toUpperCase();
   graficoMes("g-dia", diasMes, series, (i, p) => pd[diasMes[i] + "|" + p] || 0, ppmMes);
 
-  barras("g-defecto", contarDefectos(filas), 12);
-  barras("g-modelo", contar(filas, (x) => x.modelo), 12);
+  barras("g-defecto", contarDefectos(filas), 8);
+  barras("g-modelo", contar(filas, (x) => x.modelo), 8);
   // En el orden del dia y con los tres siempre, aunque alguno este en cero.
   // Si arriba se eligio un turno, solo ese.
   barras("g-turno", filas.length ? datos.equipos.filter((e) => !turno || e.id === turno).map((e) => ({ nombre: e.nombre, n: suma(filas.filter((x) => x.equipo === e.id)), equipo: e.id })) : [], 6);
   barras("g-pieza", contar(filas, (x) => x.pieza), 8, colorPieza);
   barras("g-estado", contar(filas, (x) => x.estado), 8);
-  barras("g-cargo", contar(filas, (x) => x.cargo), 10);
-  barras("g-puesto", contar(filas, (x) => x.puesto), 10);
+  barras("g-cargo", contar(filas, (x) => x.cargo), 6);
+  barras("g-puesto", contar(filas, (x) => x.puesto), 6);
   barras("g-vista", contar(filas, (x) => x.vista || "SIN FOTO"), 8);
 
   // Top 3 por pieza
@@ -639,6 +671,15 @@ function dibujar() {
       h("td", {}, x.cargo), h("td", {}, x.puesto), h("td", {}, x.estado), h("td", {}, x.reparado || "-"), h("td", {}, x.valido || "-")))))) : vacio());
 
   const d = $("desde").value, a = $("hasta").value;
+  // Lo elegido, a la vista en la linea del panel de filtros aunque este cerrado.
+  const periodo = [...$("dias").children].find((b) => b.getAttribute("aria-pressed") === "true");
+  const rangoTxt = !d && !a ? "Todo" : (d ? ddmm(d) : "inicio") + (d === a ? "" : " al " + (a ? ddmm(a) : "hoy"));
+  const chip = (txt, activo) => h("span", { class: activo ? "activo" : null }, txt);
+  $("f-resumen").replaceChildren(
+    chip(REPORTE === "armrest" ? "Armrest / Ornamento" : "Door trim"),
+    chip(periodo && periodo.dataset.dias !== "0" ? periodo.textContent + " · " + rangoTxt : rangoTxt),
+    chip(turno ? "Turno " + nombreEquipo(turno) : "Todos los turnos", !!turno),
+    ...sel.map((f) => chip((f.dataset.campo === "posicion" ? "Posición" : f.dataset.campo[0].toUpperCase() + f.dataset.campo.slice(1)) + ": " + f.value, true)));
   $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreEquipo(turno) : "Todos") + sel.map((f) => " · " + (f.dataset.campo === "posicion" ? "POSICIÓN" : f.dataset.campo.toUpperCase()) + ": " + f.value).join("");
 }
 

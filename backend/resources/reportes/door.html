@@ -67,6 +67,19 @@
   .z-lista button[aria-pressed="true"] { background: var(--oscuro); border-color: var(--oscuro); color: #fff; }
   .z-lista button small { color: inherit; opacity: .75; font-weight: 600; white-space: nowrap; }
   .z-nota { color: var(--tinta3); font-size: 12px; margin: 6px 0 0; }
+  /* Foto de un defecto del detalle */
+  #detalle .ver-foto { min-block-size: 32px; padding: 3px 10px; font-size: 13px; }
+  .foto-dlg { inline-size: min(960px, calc(100vw - 24px)); max-block-size: calc(100dvh - 24px); padding: 0; border: 1px solid var(--linea); border-radius: 3px; overscroll-behavior: contain; }
+  .foto-dlg::backdrop { background: rgb(15 23 42 / .6); overflow: hidden; overscroll-behavior: contain; }
+  .foto-cab { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-block-end: 1px solid var(--linea); }
+  .foto-cab h2 { margin: 0; font-size: 16px; flex: 1; }
+  .foto-cuerpo { padding: 12px 14px 14px; }
+  .foto-mapa { position: relative; inline-size: fit-content; max-inline-size: 100%; margin-inline: auto; border: 1px solid var(--linea); background: #fff; }
+  .foto-mapa img { display: block; max-inline-size: 100%; max-block-size: min(62dvh, 560px); inline-size: auto; block-size: auto; }
+  .foto-marca { position: absolute; inline-size: 44px; block-size: 44px; translate: -50% -50%; border-radius: 50%; border: 3px solid #dc2626; background: rgb(220 38 38 / .18); box-shadow: 0 0 0 2px #fff; pointer-events: none; }
+  .foto-marca::after { content: ""; position: absolute; inset: 50% auto auto 50%; inline-size: 8px; block-size: 8px; translate: -50% -50%; border-radius: 50%; background: #dc2626; box-shadow: 0 0 0 1.5px #fff; }
+  .foto-datos { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; font-size: 13px; color: var(--tinta2); }
+  .foto-datos b { color: var(--tinta); }
   .plegable { padding: 0; }
   /* Dos desplegables lado a lado: cada uno con su alto (abierto uno, cerrado el otro) */
   .dos.arriba { align-items: start; }
@@ -314,6 +327,13 @@
   <details class="tarjeta larga plegable"><summary><span id="t-detalle">DETALLE</span><span class="nota" id="n-detalle"></span></summary><div class="plegable-cuerpo" id="detalle"></div></details>
 </main>
 <div id="globo" role="tooltip" hidden></div>
+<dialog id="foto-dlg" class="foto-dlg" closedby="any" aria-labelledby="foto-titulo">
+  <div class="foto-cab"><h2 id="foto-titulo"></h2><form method="dialog"><button type="submit">Cerrar</button></form></div>
+  <div class="foto-cuerpo">
+    <div class="foto-mapa"><img id="foto-img" alt=""><div class="foto-marca" id="foto-marca"></div></div>
+    <p class="foto-datos" id="foto-datos"></p>
+  </div>
+</dialog>
 
 <script>
 "use strict";
@@ -327,6 +347,40 @@ const jornada = () => { const d = new Date(); d.setMinutes(d.getMinutes() - (dat
 const sumar = (s, n) => { const [a, m, d] = s.split("-").map(Number); return iso(new Date(a, m - 1, d + n)); };
 const ddmm = (s) => s.slice(8, 10) + "/" + s.slice(5, 7);
 const PIEZAS = ["PANEL", "ARMREST", "GARNISH", "ORNAMENTO"];
+// ---- Foto de un defecto con el lugar donde lo marcaron
+const dlgFoto = $("foto-dlg");
+// Navegadores sin closedby (Safari): cerrar tocando afuera.
+if (!("closedBy" in HTMLDialogElement.prototype)) {
+  dlgFoto.addEventListener("click", (ev) => {
+    if (ev.target !== dlgFoto) return;
+    const r = dlgFoto.getBoundingClientRect();
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) dlgFoto.close();
+  });
+}
+function botonFoto(x) {
+  const foto = x.vista_id && x.x != null && x.y != null ? (datos.fotos || {})[x.vista_id] : null;
+  if (!foto) return "-";
+  const b = h("button", { type: "button", class: "ver-foto" }, "Ver foto");
+  b.addEventListener("click", () => verFoto(x, foto));
+  return b;
+}
+function verFoto(x, foto) {
+  const cara = (foto.modelo ? foto.modelo + " · " : "") + (foto.vista || x.vista || "");
+  $("foto-titulo").textContent = (x.codigo ? x.codigo + " - " : "") + x.defecto + " · " + cara;
+  const img = $("foto-img");
+  img.alt = "Foto " + cara + " con la marca del defecto";
+  img.src = foto.url;
+  const marca = $("foto-marca");
+  marca.style.left = x.x + "%";
+  marca.style.top = x.y + "%";
+  const dato = (t, v) => v ? [h("span", {}, t + ": ", h("b", {}, v))] : [];
+  $("foto-datos").replaceChildren(
+    ...dato("Fecha", ddmm(x.fecha) + "/" + x.fecha.slice(0, 4) + " " + x.fecha.slice(11)),
+    ...dato("QR", x.qr), ...dato("Pieza", x.pieza), ...dato("Modelo", x.modelo),
+    ...dato("Cargó", x.cargo), ...dato("Estado", x.estado));
+  dlgFoto.showModal();
+}
+
 const COLOR = { "PANEL": "var(--c-panel)", "ARMREST": "var(--c-armrest)", "GARNISH": "var(--c-garnish)", "ORNAMENTO": "var(--c-ornamento)" };
 const colorPieza = (p) => COLOR[p] || "var(--c-otro)";
 
@@ -809,10 +863,10 @@ function dibujar() {
   const tope = 500;
   $("n-detalle").textContent = filas.length > tope ? "Se muestran los últimos " + tope + " de " + fmt(filas.length) + "." : fmt(filas.length) + " registro(s)";
   $("detalle").replaceChildren(filas.length ? region("t-detalle", h("table", {},
-    h("thead", {}, h("tr", {}, ["FECHA", "TURNO", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
+    h("thead", {}, h("tr", {}, ["FECHA", "TURNO", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "FOTO", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
     h("tbody", {}, filas.slice(0, tope).map((x) => h("tr", {},
       h("td", {}, ddmm(x.fecha) + "/" + x.fecha.slice(0, 4) + " " + x.fecha.slice(11)), h("td", {}, punto(x.equipo), nombreEquipo(x.equipo) + " (" + nombreTurno(x.turno).toLowerCase() + ")"), h("td", {}, x.pieza), h("td", {}, x.modelo),
-      h("td", {}, (x.codigo ? x.codigo + " - " : "") + x.defecto), h("td", {}, rangoChip(x.rango)), h("td", {}, x.vista || "-"), h("td", {}, x.qr || "-"),
+      h("td", {}, (x.codigo ? x.codigo + " - " : "") + x.defecto), h("td", {}, rangoChip(x.rango)), h("td", {}, x.vista || "-"), h("td", {}, botonFoto(x)), h("td", {}, x.qr || "-"),
       h("td", {}, x.cargo), h("td", {}, x.puesto), h("td", {}, x.estado), h("td", {}, x.reparado || "-"), h("td", {}, x.valido || "-")))))) : vacio());
 
   const d = $("desde").value, a = $("hasta").value;

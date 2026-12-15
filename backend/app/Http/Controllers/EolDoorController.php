@@ -899,9 +899,17 @@ class EolDoorController extends Controller
                     continue;
                 }
                 $modelo = preg_match('#^modelos/([^/]+)/#', $ruta, $m) ? str_replace('_', ' ', $m[1]) : '';
+                // "REAL ..." (fotos reales de QC) y "NP ..." (fotos reales del celular):
+                // se informa aparte y el modelo queda limpio ("A1H FR LH").
+                $real = (bool) preg_match('/^(REAL|NP) /', $modelo);
+                $modelo = (string) preg_replace('/^(REAL|NP) /', '', $modelo);
                 $vista = (string) (($img['viewName'] ?? '') ?: ($img['name'] ?? ''));
+                $vista = ucwords(strtolower(str_replace('_', ' ', $vista)));
                 $fotos[$id] = [
                     'url'    => preg_match('#^(data:|https?://)#i', $ruta) ? $ruta : '/uploads/' . ltrim($ruta, '/'),
+                    'modelo' => $modelo,
+                    'vista'  => $vista ?: 'Foto',
+                    'real'   => $real,
                     'nombre' => trim($modelo . ($modelo && $vista ? ' · ' : '') . $vista) ?: $id,
                 ];
             }

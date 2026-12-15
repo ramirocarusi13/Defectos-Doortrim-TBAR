@@ -282,7 +282,10 @@
   <section class="tarjeta" id="s-zonas"><h2>ZONAS DE LA PIEZA: DÓNDE SE MARCA CADA DEFECTO</h2>
     <div class="zonas">
       <div>
-        <div class="zonas-sel"><label>Foto <select id="z-foto"></select></label></div>
+        <div class="zonas-sel">
+          <label>Modelo <select id="z-modelo"></select></label>
+          <fieldset><legend>Cara</legend><div class="segmentos" id="z-vistas"></div></fieldset>
+        </div>
         <div class="z-mapa" id="z-mapa"><img id="z-img" alt="Foto de la pieza con las zonas donde se marcan los defectos"><div class="z-capa" id="z-capa"></div></div>
         <div class="vacio" id="z-vacio" hidden>Sin defectos marcados sobre la foto en el período</div>
         <p class="z-nota" id="z-nota"></p>
@@ -593,7 +596,7 @@ function graficoMes(id, dias, series, valor, ppm) {
 
 // ---- Zonas de la pieza: las marcas de la foto elegida, agrupadas en zonas. Cada
 // circulo va en el centro de su zona con el % de las marcas que cayeron ahi.
-let zFoto = "", zDefecto = "";
+let zModelo = "", zFoto = "", zDefecto = "";
 const aspecto = {}; // alto/ancho de cada foto (para medir distancias parejas)
 function agruparZonas(ps, asp) {
   const R = 11; // radio de una zona, en % del ancho de la foto
@@ -622,16 +625,35 @@ function agruparZonas(ps, asp) {
 function dibujarZonas() {
   const fotos = datos.fotos || {};
   const marcas = filas.filter((x) => x.vista_id && x.x != null && x.y != null && fotos[x.vista_id]);
-  const n = {};
-  for (const x of marcas) n[x.vista_id] = (n[x.vista_id] || 0) + 1;
-  const ids = Object.keys(n).sort((a, b) => n[b] - n[a] || fotos[a].nombre.localeCompare(fotos[b].nombre));
-  if (!ids.includes(zFoto)) zFoto = ids[0] || "";
-  $("z-foto").replaceChildren(...ids.map((id) => h("option", { value: id }, fotos[id].nombre + " (" + fmt(n[id]) + ")")));
-  $("z-foto").value = zFoto;
-  $("z-foto").disabled = !ids.length;
-  $("z-vacio").hidden = !!ids.length;
-  $("z-mapa").hidden = !ids.length;
-  if (!ids.length) { $("z-lista").replaceChildren(); $("z-nota").textContent = ""; return; }
+  // Primero el modelo (limpio, sin "REAL"/"NP") y despues la cara. Si un modelo
+  // tiene fotos reales con marcas, se muestran solo esas (son las mas claras).
+  const n = {}, porModelo = {};
+  for (const x of marcas) {
+    n[x.vista_id] = (n[x.vista_id] || 0) + 1;
+    const m = fotos[x.vista_id].modelo || x.modelo;
+    (porModelo[m] ||= new Set()).add(x.vista_id);
+  }
+  for (const m of Object.keys(porModelo)) {
+    const ids = [...porModelo[m]];
+    porModelo[m] = ids.some((id) => fotos[id].real) ? ids.filter((id) => fotos[id].real) : ids;
+  }
+  const nModelo = (m) => porModelo[m].reduce((a, id) => a + n[id], 0);
+  const modelos = Object.keys(porModelo).sort((a, b) => nModelo(b) - nModelo(a) || a.localeCompare(b));
+  if (!modelos.includes(zModelo)) zModelo = modelos[0] || "";
+  $("z-modelo").replaceChildren(...modelos.map((m) => h("option", { value: m }, m + " (" + fmt(nModelo(m)) + ")")));
+  $("z-modelo").value = zModelo;
+  $("z-modelo").disabled = !modelos.length;
+  $("z-vacio").hidden = !!modelos.length;
+  $("z-mapa").hidden = !modelos.length;
+  $("z-vistas").parentElement.hidden = !modelos.length;
+  if (!modelos.length) { $("z-lista").replaceChildren(); $("z-nota").textContent = ""; return; }
+  const ids = [...porModelo[zModelo]].sort((a, b) => n[b] - n[a] || fotos[a].vista.localeCompare(fotos[b].vista));
+  if (!ids.includes(zFoto)) zFoto = ids[0];
+  $("z-vistas").replaceChildren(...ids.map((id) => {
+    const b = h("button", { type: "button", "aria-pressed": String(id === zFoto) }, fotos[id].vista + " (" + fmt(n[id]) + ")");
+    b.addEventListener("click", () => { zFoto = id; zDefecto = ""; dibujarZonas(); });
+    return b;
+  }));
 
   const enFoto = marcas.filter((x) => x.vista_id === zFoto);
   // Cada marca cuenta una vez (los % son sobre las marcas de la foto).
@@ -651,7 +673,8 @@ function dibujarZonas() {
   const puntos = sel.map((x) => { const p = h("i", { class: "z-punto" }); p.style.left = x.x + "%"; p.style.top = x.y + "%"; return p; });
   // Los mas grandes abajo, asi los chicos quedan a la vista.
   // El tamaño sigue al ancho con que se ve la foto (en el celular es chica).
-  const W = img.clientWidth || 600;
+  // Fotos largas y finitas (armrest): manda el alto, si no el circulo tapa la pieza.
+  const W = Math.min(img.clientWidth || 600, (img.clientHeight || 450) * 1.33);
   const circulos = zonas.map((z) => {
     const parte = z.ps.length / sel.length, lado = Math.round(Math.min(110, Math.max(28, W * (0.07 + 0.11 * Math.sqrt(parte)))));
     const c = h("div", { class: "z-circulo", role: "img", "aria-label": pct(z.ps.length) + " de las marcas" }, pct(z.ps.length));
@@ -673,7 +696,7 @@ function dibujarZonas() {
   $("z-lista").replaceChildren(h("h3", { class: "sub" }, "TOCÁ UN DEFECTO PARA VER SUS ZONAS"),
     ...[[ "Todos los defectos", null, enFoto.length, "" ], ...defs.map((d) => [d.nombre, d.rango, d.n, d.nombre])].map(([nombre, rango, k, valor]) => boton(nombre, rango, k, valor)));
 }
-$("z-foto").addEventListener("change", () => { zFoto = $("z-foto").value; zDefecto = ""; dibujarZonas(); });
+$("z-modelo").addEventListener("change", () => { zModelo = $("z-modelo").value; zFoto = ""; zDefecto = ""; dibujarZonas(); });
 
 function dibujar() {
   const sel = [...document.querySelectorAll("select[data-campo]")].filter((x) => x.value);

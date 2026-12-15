@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\MapeaDefectoLegacy;
 use App\Models\EolDoor;
 use App\Models\EolDefecto;
 use App\Models\EolPieza;
+use App\Models\FactoryConfig;
 use App\Models\EolPiezaEvento;
 use App\Models\User;
 use App\Services\DoorQrService;
@@ -828,6 +829,11 @@ class EolDoorController extends Controller
                 'pieza'    => $ornamento ? 'ORNAMENTO' : ($piezas[strtoupper((string) $d->tipo)] ?? ((string) $d->tipo ?: 'SIN PIEZA')),
                 'modelo'   => $modelo ?: 'SIN MODELO',
                 'vista'    => $d->vista_nombre,
+                // Donde tocaron sobre la foto (% de la imagen visible) y que foto era:
+                // la pagina arma con esto el mapa de zonas.
+                'vista_id' => $d->vista_id ?: null,
+                'x'        => $d->pos_x !== null ? round((float) $d->pos_x, 1) : null,
+                'y'        => $d->pos_y !== null ? round((float) $d->pos_y, 1) : null,
                 // Las tablets guardan "DOORTRIM": el puesto (1 o 2) sale del lado del QR.
                 'puesto'   => $d->puesto_nombre === 'DOOR ESCANEO'
                     ? 'CELULAR'
@@ -864,9 +870,45 @@ class EolDoorController extends Controller
                 'actualizado' => now()->format('Y-m-d H:i:s'),
                 'version'     => $version,
                 'escaneos'    => $escaneos,
+                'fotos'       => $this->fotosDeVistas($defectos->pluck('vista_id')->filter()->unique()->values()->all()),
             ],
             'error' => false,
         ]);
+    }
+
+    /**
+     * Fotos de las vistas donde se marcaron defectos: {vista_id: {url, nombre}}.
+     * El nombre sale de la carpeta del modelo de foto ("D3L FR LH · Front A"), que
+     * es la foto que vio la tablet aunque el QR sea de otro SD.
+     */
+    private function fotosDeVistas(array $ids): array
+    {
+        $fotos = [];
+        if (!$ids) {
+            return $fotos;
+        }
+        try {
+            $buscar = array_flip($ids);
+            foreach ((array) (FactoryConfig::query()->where('key', 'active')->first()?->data['modelImages'] ?? []) as $img) {
+                $id = (string) ($img['id'] ?? '');
+                if ($id === '' || !isset($buscar[$id])) {
+                    continue;
+                }
+                $ruta = (string) (($img['imageDataUrl'] ?? '') ?: ($img['remotePath'] ?? ''));
+                if ($ruta === '') {
+                    continue;
+                }
+                $modelo = preg_match('#^modelos/([^/]+)/#', $ruta, $m) ? str_replace('_', ' ', $m[1]) : '';
+                $vista = (string) (($img['viewName'] ?? '') ?: ($img['name'] ?? ''));
+                $fotos[$id] = [
+                    'url'    => preg_match('#^(data:|https?://)#i', $ruta) ? $ruta : '/uploads/' . ltrim($ruta, '/'),
+                    'nombre' => trim($modelo . ($modelo && $vista ? ' · ' : '') . $vista) ?: $id,
+                ];
+            }
+        } catch (\Throwable $e) {
+            Log::warning('reporte: no se pudieron leer las fotos de las vistas', ['error' => $e->getMessage()]);
+        }
+        return $fotos;
     }
 
     /**

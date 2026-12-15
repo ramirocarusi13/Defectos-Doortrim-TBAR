@@ -50,6 +50,23 @@
   details:not([open])::details-content { block-size: 0; }
   @media (prefers-reduced-motion: no-preference) { details::details-content { transition: block-size .25s ease-in-out, content-visibility .25s allow-discrete; } }
   /* Tablas largas plegadas: cerradas son una sola linea */
+  /* ---- Zonas de la pieza: la foto con circulos (% de las marcas de cada zona) */
+  .zonas { display: grid; grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); gap: 12px 18px; align-items: start; }
+  @media (max-width: 760px) { .zonas { grid-template-columns: 1fr; } }
+  .zonas-sel { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-block-end: 8px; }
+  .zonas-sel label { display: grid; gap: 4px; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; text-transform: uppercase; }
+  .zonas-sel select { min-inline-size: min(100%, 280px); }
+  .z-mapa { position: relative; inline-size: fit-content; max-inline-size: 100%; margin-inline: auto; border: 1px solid var(--linea); background: #fff; }
+  .z-mapa img { display: block; max-inline-size: 100%; max-block-size: 480px; inline-size: auto; block-size: auto; }
+  .z-capa { position: absolute; inset: 0; }
+  .z-punto { position: absolute; inline-size: 6px; block-size: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgb(185 28 28 / .55); pointer-events: none; }
+  .z-circulo { position: absolute; translate: -50% -50%; display: grid; place-items: center; border-radius: 50%; background: rgb(185 28 28 / .82); border: 2px solid #fff; color: #fff; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; cursor: default; touch-action: manipulation; }
+  .z-lista { display: grid; gap: 4px; }
+  .z-lista .sub { margin-block-start: 0; }
+  .z-lista button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; inline-size: 100%; text-align: start; font-size: 14px; font-weight: 600; padding: 6px 10px; }
+  .z-lista button[aria-pressed="true"] { background: var(--oscuro); border-color: var(--oscuro); color: #fff; }
+  .z-lista button small { color: inherit; opacity: .75; font-weight: 600; white-space: nowrap; }
+  .z-nota { color: var(--tinta3); font-size: 12px; margin: 6px 0 0; }
   .plegable { padding: 0; }
   /* Dos desplegables lado a lado: cada uno con su alto (abierto uno, cerrado el otro) */
   .dos.arriba { align-items: start; }
@@ -262,6 +279,17 @@
     <div class="dos"><div id="ppm-lados"></div><div id="ppm-turno"></div></div>
   </section>
   <section class="tarjeta" id="s-pieza"><h2>TOP 3 POR PRODUCTO (críticos primero)</h2><div class="tres" id="top3"></div></section>
+  <section class="tarjeta" id="s-zonas"><h2>ZONAS DE LA PIEZA: DÓNDE SE MARCA CADA DEFECTO</h2>
+    <div class="zonas">
+      <div>
+        <div class="zonas-sel"><label>Foto <select id="z-foto"></select></label></div>
+        <div class="z-mapa" id="z-mapa"><img id="z-img" alt="Foto de la pieza con las zonas donde se marcan los defectos"><div class="z-capa" id="z-capa"></div></div>
+        <div class="vacio" id="z-vacio" hidden>Sin defectos marcados sobre la foto en el período</div>
+        <p class="z-nota" id="z-nota"></p>
+      </div>
+      <div class="z-lista" id="z-lista"></div>
+    </div>
+  </section>
   <section class="tarjeta"><h2 id="t-dia">DEFECTOS Y PPM DEL MES</h2><div id="g-dia"></div></section>
   <div class="dos">
     <section class="tarjeta"><h2>DEFECTOS MÁS REPETIDOS (críticos primero)</h2><div id="g-defecto"></div></section>
@@ -563,6 +591,90 @@ function graficoMes(id, dias, series, valor, ppm) {
   cont.replaceChildren(leyenda, svg);
 }
 
+// ---- Zonas de la pieza: las marcas de la foto elegida, agrupadas en zonas. Cada
+// circulo va en el centro de su zona con el % de las marcas que cayeron ahi.
+let zFoto = "", zDefecto = "";
+const aspecto = {}; // alto/ancho de cada foto (para medir distancias parejas)
+function agruparZonas(ps, asp) {
+  const R = 11; // radio de una zona, en % del ancho de la foto
+  const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * asp);
+  const zs = [];
+  for (const p of [...ps].sort((a, b) => a.id - b.id)) {
+    let mejor = null, dmin = R;
+    for (const z of zs) { const d = dist(p, z); if (d < dmin) { dmin = d; mejor = z; } }
+    if (!mejor) { zs.push({ x: p.x, y: p.y, ps: [p] }); continue; }
+    mejor.ps.push(p);
+    mejor.x += (p.x - mejor.x) / mejor.ps.length;
+    mejor.y += (p.y - mejor.y) / mejor.ps.length;
+  }
+  // Dos zonas que quedaron pegadas se juntan en una.
+  for (let junto = true; junto;) {
+    junto = false;
+    for (let i = 0; i < zs.length && !junto; i++) for (let j = i + 1; j < zs.length && !junto; j++) {
+      if (dist(zs[i], zs[j]) >= R) continue;
+      const a = zs[i], b = zs[j], n = a.ps.length + b.ps.length;
+      a.x = (a.x * a.ps.length + b.x * b.ps.length) / n; a.y = (a.y * a.ps.length + b.y * b.ps.length) / n;
+      a.ps.push(...b.ps); zs.splice(j, 1); junto = true;
+    }
+  }
+  return zs.sort((a, b) => b.ps.length - a.ps.length);
+}
+function dibujarZonas() {
+  const fotos = datos.fotos || {};
+  const marcas = filas.filter((x) => x.vista_id && x.x != null && x.y != null && fotos[x.vista_id]);
+  const n = {};
+  for (const x of marcas) n[x.vista_id] = (n[x.vista_id] || 0) + 1;
+  const ids = Object.keys(n).sort((a, b) => n[b] - n[a] || fotos[a].nombre.localeCompare(fotos[b].nombre));
+  if (!ids.includes(zFoto)) zFoto = ids[0] || "";
+  $("z-foto").replaceChildren(...ids.map((id) => h("option", { value: id }, fotos[id].nombre + " (" + fmt(n[id]) + ")")));
+  $("z-foto").value = zFoto;
+  $("z-foto").disabled = !ids.length;
+  $("z-vacio").hidden = !!ids.length;
+  $("z-mapa").hidden = !ids.length;
+  if (!ids.length) { $("z-lista").replaceChildren(); $("z-nota").textContent = ""; return; }
+
+  const enFoto = marcas.filter((x) => x.vista_id === zFoto);
+  // Cada marca cuenta una vez (los % son sobre las marcas de la foto).
+  const uno = (xs) => xs.map((x) => ({ ...x, cantidad: 1 }));
+  const defs = contarDefectos(uno(enFoto));
+  if (zDefecto && !defs.some((d) => d.nombre === zDefecto)) zDefecto = "";
+  const sel = enFoto.filter((x) => !zDefecto || x.defecto === zDefecto);
+
+  // La foto solo se cambia si es otra (asi no parpadea con cada actualizacion).
+  const img = $("z-img"), url = fotos[zFoto].url;
+  if (img.getAttribute("src") !== url) {
+    img.onload = () => { const a = img.naturalHeight / img.naturalWidth; if (a && Math.abs(a - (aspecto[url] || 0)) > .01) { aspecto[url] = a; dibujarZonas(); } };
+    img.setAttribute("src", url);
+  }
+  const zonas = agruparZonas(sel, aspecto[url] || .75);
+  const pct = (k) => { const v = (k / sel.length) * 100; return v < 1 ? "<1 %" : Math.round(v) + " %"; };
+  const puntos = sel.map((x) => { const p = h("i", { class: "z-punto" }); p.style.left = x.x + "%"; p.style.top = x.y + "%"; return p; });
+  // Los mas grandes abajo, asi los chicos quedan a la vista.
+  // El tamaño sigue al ancho con que se ve la foto (en el celular es chica).
+  const W = img.clientWidth || 600;
+  const circulos = zonas.map((z) => {
+    const parte = z.ps.length / sel.length, lado = Math.round(Math.min(110, Math.max(28, W * (0.07 + 0.11 * Math.sqrt(parte)))));
+    const c = h("div", { class: "z-circulo", role: "img", "aria-label": pct(z.ps.length) + " de las marcas" }, pct(z.ps.length));
+    Object.assign(c.style, { left: z.x + "%", top: z.y + "%", inlineSize: lado + "px", blockSize: lado + "px", fontSize: Math.round(Math.min(22, Math.max(10, lado * 0.27))) + "px" });
+    const top = contar(uno(z.ps), (x) => x.defecto).slice(0, 4);
+    conGlobo(c, pct(z.ps.length) + " · " + fmt(z.ps.length) + " de " + fmt(sel.length) + " marcas" + (zDefecto ? "" : top.map((t) => "\n" + t.nombre + ": " + fmt(t.n)).join("")));
+    return c;
+  });
+  $("z-capa").replaceChildren(...puntos, ...circulos);
+  $("z-nota").textContent = fmt(sel.length) + " marca(s)" + (zDefecto ? " de " + zDefecto : "") + " en " + zonas.length + " zona(s). Cada círculo es el % de las marcas que cayeron en esa zona.";
+
+  // Al costado: tocar un defecto muestra en que zonas se marca.
+  const pctFoto = (k) => { const v = (k / enFoto.length) * 100; return v < 1 ? "<1 %" : Math.round(v) + " %"; };
+  const boton = (nombre, rango, k, valor) => {
+    const b = h("button", { type: "button", "aria-pressed": String(zDefecto === valor) }, rango ? rangoChip(rango) : h("span"), nombre, h("small", {}, fmt(k) + " · " + pctFoto(k)));
+    b.addEventListener("click", () => { zDefecto = valor; dibujarZonas(); });
+    return b;
+  };
+  $("z-lista").replaceChildren(h("h3", { class: "sub" }, "TOCÁ UN DEFECTO PARA VER SUS ZONAS"),
+    ...[[ "Todos los defectos", null, enFoto.length, "" ], ...defs.map((d) => [d.nombre, d.rango, d.n, d.nombre])].map(([nombre, rango, k, valor]) => boton(nombre, rango, k, valor)));
+}
+$("z-foto").addEventListener("change", () => { zFoto = $("z-foto").value; zDefecto = ""; dibujarZonas(); });
+
 function dibujar() {
   const sel = [...document.querySelectorAll("select[data-campo]")].filter((x) => x.value);
   filas = datos.defectos.filter((x) => x.fecha && (!turno || x.equipo === turno) && sel.every((f) => x[f.dataset.campo] === f.value));
@@ -629,6 +741,7 @@ function dibujar() {
   $("kpis").replaceChildren(...k);
 
   if (REPORTE === "doortrim") dibujarLinea(esc, ppmDe);
+  dibujarZonas();
 
   // Mes completo (siempre, aunque arriba este en "Hoy"): mismos filtros de turno y
   // desplegables, sin las fechas. Barras = defectos por pieza; linea = PPM del dia.

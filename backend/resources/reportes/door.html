@@ -341,7 +341,7 @@
         <label>Modelo <select id="det-modelo"><option value="">Todos</option></select></label>
         <fieldset><legend>Orden</legend><div class="segmentos" id="det-orden">
           <button type="button" data-orden="nuevos" aria-pressed="true">Más nuevos</button>
-          <button type="button" data-orden="viejos" aria-pressed="false">Más viejos</button>
+          <button type="button" data-orden="viejos" aria-pressed="false">Más antiguos</button>
         </div></fieldset>
         <button type="button" class="suave" id="det-limpiar" hidden>Quitar filtros del detalle</button>
         <p class="det-aviso" id="det-aviso" hidden></p>
@@ -917,7 +917,7 @@ async function cargarDetalle() {
     detDatos = j.data;
     for (const x of detDatos.defectos) x.posicion = posicionDe(x);
     $("det-aviso").hidden = !detDatos.truncado;
-    $("det-aviso").textContent = detDatos.truncado ? "El rango tiene más de 20.000 defectos: se traen los últimos 20.000. Acortá las fechas para ver los más viejos." : "";
+    $("det-aviso").textContent = detDatos.truncado ? "El rango tiene más de 20.000 defectos: se traen los últimos 20.000. Acortá las fechas para ver los más antiguos." : "";
   } catch (e) {
     if (n !== detPedido) return;
     detDatos = null;
@@ -940,7 +940,7 @@ function dibujarDetalle() {
   lista = lista.slice().sort((p, q) => (detOrden === "viejos" ? 1 : -1) * ((p.fecha || "").localeCompare(q.fecha || "") || (p.id - q.id)));
   const tope = 500;
   const rango = detDatos ? " · " + ($("det-desde").value ? ddmm($("det-desde").value) + "/" + $("det-desde").value.slice(0, 4) : "inicio") + " al " + ($("det-hasta").value ? ddmm($("det-hasta").value) + "/" + $("det-hasta").value.slice(0, 4) : "hoy") : "";
-  $("n-detalle").textContent = (lista.length > tope ? "Se muestran los " + tope + (detOrden === "viejos" ? " más viejos" : " más nuevos") + " de " + fmt(lista.length) : fmt(lista.length) + " registro(s)") + rango;
+  $("n-detalle").textContent = (lista.length > tope ? "Se muestran los " + tope + (detOrden === "viejos" ? " más antiguos" : " más nuevos") + " de " + fmt(lista.length) : fmt(lista.length) + " registro(s)") + rango;
   $("detalle").replaceChildren(lista.length ? region("t-detalle", h("table", {},
     h("thead", {}, h("tr", {}, ["FECHA", "TURNO", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "FOTO", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
     h("tbody", {}, lista.slice(0, tope).map((x) => h("tr", {},

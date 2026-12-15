@@ -753,7 +753,10 @@ class EolDoorController extends Controller
             'desde' => 'nullable|date_format:Y-m-d',
             'hasta' => 'nullable|date_format:Y-m-d|after_or_equal:desde',
             'reporte' => 'nullable|in:doortrim,armrest',
+            // solo=defectos: para el detalle con fechas propias, sin escaneos ni comparacion.
+            'solo' => 'nullable|in:defectos',
         ]);
+        $soloDefectos = ($data['solo'] ?? null) === 'defectos';
         // Horarios "HH:MM" -> minutos del dia.
         $minutos = fn ($hhmm) => (int) substr((string) $hhmm, 0, 2) * 60 + (int) substr((string) $hhmm, 3, 2);
         $turnos = array_map(fn ($t) => $t + ['desde_min' => $minutos($t['desde'])], array_values((array) config('door.turnos')));
@@ -778,7 +781,7 @@ class EolDoorController extends Controller
         $truncado = $filas->count() > $max;
 
         $anterior = null;
-        if ($desde && $hasta) {
+        if ($desde && $hasta && !$soloDefectos) {
             $dias = (int) round($desde->diffInDays($hasta));
             $anterior = EolDefecto::query()
                 ->where('flujo', 'DOOR')
@@ -850,7 +853,7 @@ class EolDoorController extends Controller
         // los re-escaneos no suman. Van agrupados para que la pagina aplique los mismos
         // filtros que a los defectos (turno, pieza, modelo, posicion).
         $escaneos = null;
-        if (($data['reporte'] ?? 'doortrim') === 'doortrim') {
+        if (($data['reporte'] ?? 'doortrim') === 'doortrim' && !$soloDefectos) {
             $escaneos = $this->escaneosLinea($desde, $hasta, $inicio, $turnos, $equipoDe);
         }
 

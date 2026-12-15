@@ -71,6 +71,12 @@
   .z-lista button small { color: inherit; opacity: .75; font-weight: 600; white-space: nowrap; }
   .z-nota { color: var(--tinta3); font-size: 12px; margin: 6px 0 0; }
   /* Foto de un defecto del detalle */
+  .det-filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 14px; padding-block: 4px 12px; }
+  .det-filtros label { display: grid; gap: 4px; font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; text-transform: uppercase; }
+  .det-filtros legend { font-size: 11px; font-weight: 700; color: var(--tinta3); letter-spacing: .06em; text-transform: uppercase; }
+  .det-filtros select { min-inline-size: 170px; }
+  .det-aviso { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--marca); }
+  @media (max-width: 440px) { .det-filtros > label, .det-filtros > fieldset { inline-size: 100%; } .det-filtros input, .det-filtros select { inline-size: 100%; } #det-orden { grid-template-columns: repeat(2, 1fr); } }
   #detalle .ver-foto { min-block-size: 32px; padding: 3px 10px; font-size: 13px; }
   .foto-dlg { inline-size: min(960px, calc(100vw - 24px)); max-block-size: calc(100dvh - 24px); padding: 0; border: 1px solid var(--linea); border-radius: 3px; overscroll-behavior: contain; }
   .foto-dlg::backdrop { background: rgb(15 23 42 / .6); overflow: hidden; overscroll-behavior: contain; }
@@ -327,7 +333,21 @@
   <details class="tarjeta larga plegable"><summary><span id="t-modelo">DEFECTOS POR MODELO Y DÍA</span></summary><div class="plegable-cuerpo" id="m-modelo"></div></details>
   <details class="tarjeta larga plegable"><summary><span id="t-defecto">TIPO DE DEFECTO POR DÍA (críticos primero)</span></summary><div class="plegable-cuerpo" id="m-defecto"></div></details>
   </div>
-  <details class="tarjeta larga plegable"><summary><span id="t-detalle">DETALLE</span><span class="nota" id="n-detalle"></span></summary><div class="plegable-cuerpo" id="detalle"></div></details>
+  <details class="tarjeta larga plegable"><summary><span id="t-detalle">DETALLE</span><span class="nota" id="n-detalle"></span></summary>
+    <div class="plegable-cuerpo">
+      <div class="det-filtros">
+        <label>Desde <input type="date" id="det-desde"></label>
+        <label>Hasta <input type="date" id="det-hasta"></label>
+        <label>Modelo <select id="det-modelo"><option value="">Todos</option></select></label>
+        <fieldset><legend>Orden</legend><div class="segmentos" id="det-orden">
+          <button type="button" data-orden="nuevos" aria-pressed="true">Más nuevos</button>
+          <button type="button" data-orden="viejos" aria-pressed="false">Más viejos</button>
+        </div></fieldset>
+        <button type="button" class="suave" id="det-limpiar" hidden>Quitar filtros del detalle</button>
+        <p class="det-aviso" id="det-aviso" hidden></p>
+      </div>
+      <div id="detalle"></div>
+    </div></details>
 </main>
 <div id="globo" role="tooltip" hidden></div>
 <dialog id="foto-dlg" class="foto-dlg" closedby="any" aria-labelledby="foto-titulo">
@@ -361,7 +381,7 @@ if (!("closedBy" in HTMLDialogElement.prototype)) {
   });
 }
 function botonFoto(x) {
-  const foto = x.vista_id && x.x != null && x.y != null ? (datos.fotos || {})[x.vista_id] : null;
+  const foto = x.vista_id && x.x != null && x.y != null ? ((detDatos && detDatos.fotos) || {})[x.vista_id] || (datos.fotos || {})[x.vista_id] : null;
   if (!foto) return "-";
   const b = h("button", { type: "button", class: "ver-foto" }, "Ver foto");
   b.addEventListener("click", () => verFoto(x, foto));
@@ -862,15 +882,7 @@ function dibujar() {
   matriz("m-modelo", "t-modelo", "MODELO", (x) => x.modelo, dias);
   matriz("m-defecto", "t-defecto", "DEFECTO", claveDefecto, dias, true);
 
-  // Detalle
-  const tope = 500;
-  $("n-detalle").textContent = filas.length > tope ? "Se muestran los últimos " + tope + " de " + fmt(filas.length) + "." : fmt(filas.length) + " registro(s)";
-  $("detalle").replaceChildren(filas.length ? region("t-detalle", h("table", {},
-    h("thead", {}, h("tr", {}, ["FECHA", "TURNO", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "FOTO", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
-    h("tbody", {}, filas.slice(0, tope).map((x) => h("tr", {},
-      h("td", {}, ddmm(x.fecha) + "/" + x.fecha.slice(0, 4) + " " + x.fecha.slice(11)), h("td", {}, punto(x.equipo), nombreEquipo(x.equipo) + " (" + nombreTurno(x.turno).toLowerCase() + ")"), h("td", {}, x.pieza), h("td", {}, x.modelo),
-      h("td", {}, (x.codigo ? x.codigo + " - " : "") + x.defecto), h("td", {}, rangoChip(x.rango)), h("td", {}, x.vista || "-"), h("td", {}, botonFoto(x)), h("td", {}, x.qr || "-"),
-      h("td", {}, x.cargo), h("td", {}, x.puesto), h("td", {}, x.estado), h("td", {}, x.reparado || "-"), h("td", {}, x.valido || "-")))))) : vacio());
+  dibujarDetalle();
 
   const d = $("desde").value, a = $("hasta").value;
   // Lo elegido, a la vista en la linea del panel de filtros aunque este cerrado.
@@ -884,6 +896,76 @@ function dibujar() {
     ...sel.map((f) => chip((f.dataset.campo === "posicion" ? "Posición" : f.dataset.campo[0].toUpperCase() + f.dataset.campo.slice(1)) + ": " + f.value, true)));
   $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreEquipo(turno) : "Todos") + sel.map((f) => " · " + (f.dataset.campo === "posicion" ? "POSICIÓN" : f.dataset.campo.toUpperCase()) + ": " + f.value).join("");
 }
+
+// ---- Detalle: usa los filtros de arriba (turno, pieza, modelo...) y, si se eligen
+// fechas propias, pide ese rango aparte para poder ver registros mas viejos.
+let detDatos = null, detPedido = 0, detOrden = "nuevos";
+async function cargarDetalle() {
+  const d = $("det-desde").value, a = $("det-hasta").value, n = ++detPedido;
+  $("det-limpiar").hidden = !d && !a && !$("det-modelo").value && detOrden === "nuevos";
+  if (!d && !a) { detDatos = null; $("det-aviso").hidden = true; return dibujarDetalle(); }
+  const q = new URLSearchParams({ reporte: REPORTE, solo: "defectos" });
+  if (d) q.set("desde", d);
+  if (a) q.set("hasta", a);
+  $("det-aviso").hidden = false;
+  $("det-aviso").textContent = "Buscando…";
+  try {
+    const r = await fetch("/api/eol-door/reporte?" + q, { headers: { Accept: "application/json" }, cache: "no-store" });
+    const j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.message || "Error " + r.status);
+    if (n !== detPedido) return;
+    detDatos = j.data;
+    for (const x of detDatos.defectos) x.posicion = posicionDe(x);
+    $("det-aviso").hidden = !detDatos.truncado;
+    $("det-aviso").textContent = detDatos.truncado ? "El rango tiene más de 20.000 defectos: se traen los últimos 20.000. Acortá las fechas para ver los más viejos." : "";
+  } catch (e) {
+    if (n !== detPedido) return;
+    detDatos = null;
+    $("det-aviso").hidden = false;
+    $("det-aviso").textContent = "No se pudo buscar ese rango (" + e.message + ").";
+  }
+  dibujarDetalle();
+}
+function dibujarDetalle() {
+  const sel = [...document.querySelectorAll("select[data-campo]")].filter((f) => f.value);
+  const base = detDatos
+    ? detDatos.defectos.filter((x) => x.fecha && (!turno || x.equipo === turno) && sel.every((f) => x[f.dataset.campo] === f.value))
+    : filas;
+  // Opciones de modelo segun lo que hay en el rango.
+  const ms = $("det-modelo"), elegido = ms.value;
+  const modelos = [...new Set(base.map((x) => x.modelo))].sort((p, q) => p.localeCompare(q));
+  ms.replaceChildren(h("option", { value: "" }, "Todos"), ...modelos.map((m) => h("option", { value: m }, m)));
+  ms.value = modelos.includes(elegido) ? elegido : "";
+  let lista = base.filter((x) => !ms.value || x.modelo === ms.value);
+  lista = lista.slice().sort((p, q) => (detOrden === "viejos" ? 1 : -1) * ((p.fecha || "").localeCompare(q.fecha || "") || (p.id - q.id)));
+  const tope = 500;
+  const rango = detDatos ? " · " + ($("det-desde").value ? ddmm($("det-desde").value) + "/" + $("det-desde").value.slice(0, 4) : "inicio") + " al " + ($("det-hasta").value ? ddmm($("det-hasta").value) + "/" + $("det-hasta").value.slice(0, 4) : "hoy") : "";
+  $("n-detalle").textContent = (lista.length > tope ? "Se muestran los " + tope + (detOrden === "viejos" ? " más viejos" : " más nuevos") + " de " + fmt(lista.length) : fmt(lista.length) + " registro(s)") + rango;
+  $("detalle").replaceChildren(lista.length ? region("t-detalle", h("table", {},
+    h("thead", {}, h("tr", {}, ["FECHA", "TURNO", "PIEZA", "MODELO", "DEFECTO", "RANGO", "CARA", "FOTO", "QR", "CARGÓ", "PUESTO", "ESTADO", "RESOLVIÓ", "VALIDÓ"].map((t) => h("th", { scope: "col" }, t)))),
+    h("tbody", {}, lista.slice(0, tope).map((x) => h("tr", {},
+      h("td", {}, ddmm(x.fecha) + "/" + x.fecha.slice(0, 4) + " " + x.fecha.slice(11)), h("td", {}, punto(x.equipo), nombreEquipo(x.equipo) + " (" + nombreTurno(x.turno).toLowerCase() + ")"), h("td", {}, x.pieza), h("td", {}, x.modelo),
+      h("td", {}, (x.codigo ? x.codigo + " - " : "") + x.defecto), h("td", {}, rangoChip(x.rango)), h("td", {}, x.vista || "-"), h("td", {}, botonFoto(x)), h("td", {}, x.qr || "-"),
+      h("td", {}, x.cargo), h("td", {}, x.puesto), h("td", {}, x.estado), h("td", {}, x.reparado || "-"), h("td", {}, x.valido || "-")))))) : vacio());
+}
+for (const id of ["det-desde", "det-hasta"]) $(id).addEventListener("change", () => {
+  const d = $("det-desde"), a = $("det-hasta");
+  if (d.value && a.value && d.value > a.value) (id === "det-desde" ? a : d).value = $(id).value;
+  cargarDetalle();
+});
+$("det-modelo").addEventListener("change", () => { $("det-limpiar").hidden = false; dibujarDetalle(); });
+$("det-orden").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  detOrden = b.dataset.orden;
+  for (const x of $("det-orden").children) x.setAttribute("aria-pressed", String(x === b));
+  $("det-limpiar").hidden = false;
+  dibujarDetalle();
+});
+$("det-limpiar").addEventListener("click", () => {
+  $("det-desde").value = ""; $("det-hasta").value = ""; $("det-modelo").value = ""; detOrden = "nuevos";
+  for (const x of $("det-orden").children) x.setAttribute("aria-pressed", String(x.dataset.orden === "nuevos"));
+  cargarDetalle();
+});
 
 // ---- Filtros
 function llenarSelects() {

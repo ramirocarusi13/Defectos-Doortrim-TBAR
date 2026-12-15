@@ -61,8 +61,11 @@
   .z-capa { position: absolute; inset: 0; }
   .z-punto { position: absolute; inline-size: 4px; block-size: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgb(127 29 29 / .7); pointer-events: none; }
   .z-circulo { position: absolute; translate: -50% -50%; display: grid; place-items: center; border-radius: 50%; background: rgb(220 38 38 / .38); border: 2px solid rgb(185 28 28 / .95); color: #fff; font-weight: 800; text-shadow: 0 0 3px rgb(0 0 0 / .9), 0 1px 2px rgb(0 0 0 / .9); font-variant-numeric: tabular-nums; line-height: 1; cursor: default; touch-action: manipulation; }
-  .z-lista { display: grid; gap: 4px; }
-  .z-lista .sub { margin-block-start: 0; }
+  .z-lista { display: grid; gap: 4px; align-content: start; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-inline-end: 4px; }
+  .z-lista .sub { margin-block-start: 0; position: sticky; top: 0; z-index: 1; background: #fff; padding-block: 2px 6px; }
+  /* La lista no estira la tarjeta: toma el alto de la columna de la foto y scrollea adentro. */
+  @media (min-width: 761px) { .zonas { align-items: stretch; } .z-lista { contain: size; } }
+  @media (max-width: 760px) { .z-lista { max-block-size: 55dvh; } }
   .z-lista button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; inline-size: 100%; text-align: start; font-size: 14px; font-weight: 600; padding: 6px 10px; }
   .z-lista button[aria-pressed="true"] { background: var(--oscuro); border-color: var(--oscuro); color: #fff; }
   .z-lista button small { color: inherit; opacity: .75; font-weight: 600; white-space: nowrap; }

@@ -470,6 +470,14 @@ function dibujarTurnos() {
   $("turnos").replaceChildren(b("", "Todos", "Los tres turnos"), ...datos.equipos.map((e) => b(e.id, e.nombre, "Esta semana: " + nombreTurno(turnoDeEquipo(e.id)).toLowerCase())));
 }
 let filas = [];
+// El turno noche empieza un dia y termina al otro. Con un turno elegido y fechas puestas
+// a mano, "Hasta" es el dia en que TERMINA la noche: del 23 al 24 es UNA noche (23 a la
+// noche -> 24 a la mañana), sin la que recien empieza el 24. Un solo dia (23 al 23) sigue
+// siendo la noche que empieza ese dia, y los botones (Hoy, 7 dias...) van por jornada.
+const cruzaDia = (id) => { const t = datos.turnos.find((x) => x.id === id); return !!t && t.hasta < t.desde; };
+const otraNoche = (d, a) => (x) => !!turno && !!a && d !== a && x.dia === a && cruzaDia(x.turno);
+const fechasAMano = () => ![...$("dias").children].some((b) => b.getAttribute("aria-pressed") === "true");
+const sobraNoche = () => (fechasAMano() ? otraNoche($("desde").value, $("hasta").value) : () => false);
 const suma = (xs) => xs.reduce((a, x) => a + x.cantidad, 0);
 function contar(xs, clave) {
   const m = new Map();
@@ -485,6 +493,11 @@ const contarDefectos = (xs) => contar(xs, claveDefecto)
   .map((t) => ({ nombre: t.nombre.slice(2), n: t.n, rango: t.nombre[0], color: COLOR_RANGO[t.nombre[0]] }))
   .sort((a, b) => gravedad(a.rango) - gravedad(b.rango) || b.n - a.n || a.nombre.localeCompare(b.nombre));
 const rangoChip = (r) => (r ? h("span", { class: "rango " + r, title: r === "A" ? "Rango A: crítico" : "Rango " + r }, r === "A" ? "A CRÍTICO" : r) : "-");
+// Si el rango elegido deja afuera la noche que empieza el dia "Hasta" del turno elegido.
+function nocheCortada() {
+  const sobra = sobraNoche();
+  return [...datos.defectos, ...(datos.escaneos || [])].some((x) => x.equipo === turno && sobra(x));
+}
 function listaDias() {
   let d = $("desde").value, a = $("hasta").value;
   const fs = filas.map((x) => x.dia).filter(Boolean).sort();
@@ -493,6 +506,8 @@ function listaDias() {
   if (!a) a = fs.at(-1) && fs.at(-1) > j ? fs.at(-1) : j;
   const out = [];
   for (let x = d; x <= a && out.length < 1000; x = sumar(x, 1)) out.push(x);
+  // Si del ultimo dia solo habia una noche que no entra, esa columna no va.
+  if (out.length > 1 && nocheCortada()) out.pop();
   return out;
 }
 
@@ -777,7 +792,8 @@ $("z-modelo").addEventListener("change", () => { zModelo = $("z-modelo").value; 
 
 function dibujar() {
   const sel = [...document.querySelectorAll("select[data-campo]")].filter((x) => x.value);
-  filas = datos.defectos.filter((x) => x.fecha && (!turno || x.equipo === turno) && sel.every((f) => x[f.dataset.campo] === f.value));
+  const sobra = sobraNoche();
+  filas = datos.defectos.filter((x) => x.fecha && (!turno || x.equipo === turno) && !sobra(x) && sel.every((f) => x[f.dataset.campo] === f.value));
   // Ya vienen del mas nuevo al mas viejo; el orden por gravedad conserva eso adentro.
   filas.sort((a, b) => gravedad(a.rango) - gravedad(b.rango));
   const dias = listaDias(), total = suma(filas);
@@ -796,7 +812,7 @@ function dibujar() {
   // % con defecto: los escaneos se filtran por lo que tienen (turno, pieza, modelo,
   // posicion, puesto); los defectos por todo, asi "DEFECTO: X" da el % de ese defecto.
   const CAMPOS_ESC = ["pieza", "modelo", "posicion", "puesto"];
-  const esc = datos.escaneos ? datos.escaneos.filter((e) => (!turno || e.equipo === turno) && sel.every((f) => !CAMPOS_ESC.includes(f.dataset.campo) || e[f.dataset.campo] === f.value)) : null;
+  const esc = datos.escaneos ? datos.escaneos.filter((e) => (!turno || e.equipo === turno) && !sobra(e) && sel.every((f) => !CAMPOS_ESC.includes(f.dataset.campo) || e[f.dataset.campo] === f.value)) : null;
   const ppmDe = (fs, es) => { const n = es.reduce((a, e) => a + e.n, 0), c = new Set(fs.map((x) => x.qr)).size; return { n, c, pct: n ? Math.round((c / n) * 10000) / 100 : null }; };
   const tot = esc ? ppmDe(filas, esc) : null;
   const tarjeta = (titulo, valor, color, { clase = "", nota = null, extra = null, sinTitulo = false } = {}) => {
@@ -893,6 +909,7 @@ function dibujar() {
     chip(REPORTE === "armrest" ? "Armrest / Ornamento" : "Door trim"),
     chip(periodo && periodo.dataset.dias !== "0" ? periodo.textContent + " · " + rangoTxt : rangoTxt),
     chip(turno ? "Turno " + nombreEquipo(turno) : "Todos los turnos", !!turno),
+    ...(nocheCortada() ? [chip("Noche hasta el " + ddmm(a) + " " + datos.turnos.find((t) => cruzaDia(t.id)).hasta)] : []),
     ...sel.map((f) => chip((f.dataset.campo === "posicion" ? "Posición" : f.dataset.campo[0].toUpperCase() + f.dataset.campo.slice(1)) + ": " + f.value, true)));
   $("resumen").textContent = "Período: " + (d ? ddmm(d) + "/" + d.slice(0, 4) : "inicio") + " al " + (a ? ddmm(a) + "/" + a.slice(0, 4) : "hoy") + " · TURNO: " + (turno ? nombreEquipo(turno) : "Todos") + sel.map((f) => " · " + (f.dataset.campo === "posicion" ? "POSICIÓN" : f.dataset.campo.toUpperCase()) + ": " + f.value).join("");
 }
@@ -928,8 +945,9 @@ async function cargarDetalle() {
 }
 function dibujarDetalle() {
   const sel = [...document.querySelectorAll("select[data-campo]")].filter((f) => f.value);
+  const sobra = otraNoche($("det-desde").value, $("det-hasta").value);
   const base = detDatos
-    ? detDatos.defectos.filter((x) => x.fecha && (!turno || x.equipo === turno) && sel.every((f) => x[f.dataset.campo] === f.value))
+    ? detDatos.defectos.filter((x) => x.fecha && (!turno || x.equipo === turno) && !sobra(x) && sel.every((f) => x[f.dataset.campo] === f.value))
     : filas;
   // Opciones de modelo segun lo que hay en el rango.
   const ms = $("det-modelo"), elegido = ms.value;

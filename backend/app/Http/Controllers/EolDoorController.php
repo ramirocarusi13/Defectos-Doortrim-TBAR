@@ -660,6 +660,48 @@ class EolDoorController extends Controller
     }
 
     /**
+     * Celular de retrabajo: la pieza escaneada con todos sus defectos, en cualquier
+     * estado. Solo lo que cargo el celular de armrest / ornamento.
+     */
+    public function piezaCelular(Request $request): JsonResponse
+    {
+        $qr = strtoupper(trim((string) $request->validate(['qr' => 'required|string|max:120'])['qr']));
+
+        return response()->json(['data' => $this->defectosCelular($qr), 'error' => false]);
+    }
+
+    /** El celular de retrabajo define la pieza: RETRABAJADO o SCRAP. */
+    public function resolverPiezaCelular(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'qr'             => 'required|string|max:120',
+            'resultado'      => 'required|in:RETRABAJADO,SCRAP',
+            'user'           => 'nullable',
+            'usuario_nombre' => 'nullable|string|max:120',
+        ]);
+
+        return $this->ejecutar(function () use ($data) {
+            $qr = strtoupper(trim($data['qr']));
+            $user = !empty($data['user']) ? User::find($data['user']) : null;
+            $n = DoorService::resolverPieza($qr, $data['resultado'], $user, $data['usuario_nombre'] ?? null);
+
+            return [
+                'data'    => $this->defectosCelular($qr),
+                'message' => $n ? "Pieza {$data['resultado']}" : "La pieza ya estaba {$data['resultado']}",
+            ];
+        });
+    }
+
+    private function defectosCelular(string $qr): array
+    {
+        return $this->conCambio(EolDefecto::where('flujo', 'DOOR')
+            ->where('puesto_nombre', DoorService::PUESTO_CELULAR)
+            ->where('qr', $qr)
+            ->orderBy('id')
+            ->get());
+    }
+
+    /**
      * Catalogo de defectos de door trims por pieza (PANEL, ARM REST con/sin cover,
      * GARNISH). Sale de la planilla de Calidad via importar-defectos-doortrim.php.
      */

@@ -12,6 +12,7 @@ import {
   Linking,
   Alert,
   Modal,
+  ScrollView,
 } from "react-native";
 
 // expo-status-bar deja la barra de Android translucida: sin este margen las
@@ -20,18 +21,26 @@ const TOP_ANDROID = Platform.OS === "android" ? RNStatusBar.currentHeight || 0 :
 import SplashTbar from "./src/components/SplashTbar";
 import { StatusBar } from "expo-status-bar";
 import { styles, colors } from "./src/styles";
-import { validarUsuario, getFactoryConfig, cargarServidorGuardado, guardarServidor, cargarPuestoMain, guardarPuestoMain, cargarModoEscaneo, guardarModoEscaneo } from "./src/api";
+import { validarUsuario, getFactoryConfig, cargarServidorGuardado, guardarServidor, cargarPuestoMain, guardarPuestoMain, cargarModoEquipo, guardarModoEquipo } from "./src/api";
 import { getApiBase } from "./src/config";
 import { esCalidad, esCapacitacion } from "./src/utils";
 import PantallaDoorTrim from "./src/PantallaDoorTrim";
 import PantallaBuffer from "./src/PantallaBuffer";
 import PantallaRetrabajoDoor from "./src/PantallaRetrabajoDoor";
+import PantallaRetrabajoCelular from "./src/PantallaRetrabajoCelular";
 import ErrorPantalla from "./src/components/ErrorPantalla";
 import { getSesionGuardada, guardarSesion, borrarSesion } from "./src/sesion";
 
 // Usuario del puesto de Calidad cuando la tablet no tiene login (el nombre real de
 // quien carga viene de tblDoorMain.usuario).
 const USUARIO_PUESTO = { id: null, name: "CALIDAD DOORTRIM", departamento: "CALIDAD" };
+
+// Para que se usa el equipo (se elige en la ventana Servidor).
+const USOS = [
+  ["TABLET", "TABLET"],
+  ["CARGA", "CELULAR: CARGAR DEFECTOS"],
+  ["RETRABAJO", "CELULAR: RETRABAJO"],
+];
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -44,8 +53,9 @@ export default function App() {
   const [showServidor, setShowServidor] = useState(false);
   const [servidorTxt, setServidorTxt] = useState("");
   const [puestoTxt, setPuestoTxt] = useState("1");
-  // null = todavia no se leyo (no se muestra el puesto hasta saberlo).
-  const [escaneo, setEscaneo] = useState(null);
+  // TABLET | CARGA | RETRABAJO. null = todavia no se leyo (no se muestra el puesto
+  // hasta saberlo).
+  const [equipo, setEquipo] = useState(null);
   const [servidorMsg, setServidorMsg] = useState(null);
   const [probandoServidor, setProbandoServidor] = useState(false);
 
@@ -67,7 +77,7 @@ export default function App() {
     const t = setTimeout(() => setSplash(false), 2000);
     borrarSesion();
     cargarPuestoMain().then((p) => setPuestoTxt(p));
-    cargarModoEscaneo().then(setEscaneo);
+    cargarModoEquipo().then(setEquipo);
     cargarServidorGuardado().then((v) => {
       setServidorTxt(v || "");
       getFactoryConfig().then((c) => {
@@ -130,7 +140,12 @@ export default function App() {
     const ok = await guardarServidor(servidorTxt);
     setProbandoServidor(false);
     setServidorMsg(ok ? `Conectado a ${getApiBase()}` : "No responde ningún servidor. Revisá la IP y que la PC esté en la misma red con el .bat abierto.");
-    if (ok) setTimeout(() => setShowServidor(false), 1200);
+    if (ok) setTimeout(cerrarServidor, 1200);
+  };
+  // El celular de retrabajo no usa login: al cerrar vuelve a su pantalla.
+  const cerrarServidor = () => {
+    setShowServidor(false);
+    if (equipo === "RETRABAJO") setConLogin(false);
   };
 
   const logout = () => {
@@ -153,21 +168,33 @@ export default function App() {
   // ---------- LOGIN ----------
   // ---------- CALIDAD SIN LOGIN (pantalla por defecto del puesto) ----------
   if (!user && !conLogin) {
-    if (escaneo === null) return <SafeAreaView style={styles.screen} />;
+    if (equipo === null) return <SafeAreaView style={styles.screen} />;
     return (
       <SafeAreaView style={[styles.screen, { flex: 1, paddingTop: TOP_ANDROID }]}>
         <View style={{ flex: 1 }}>
           <ErrorPantalla>
-            <PantallaDoorTrim
-              user={USUARIO_PUESTO}
-              config={config}
-              escaneo={escaneo}
-              onLogout={() => {
-                setError(null);
-                setConLogin(true);
-              }}
-              textoLogout="Producción ›"
-            />
+            {equipo === "RETRABAJO" ? (
+              <PantallaRetrabajoCelular
+                config={config}
+                onAjustes={() => {
+                  setError(null);
+                  setServidorMsg(null);
+                  setConLogin(true);
+                  setShowServidor(true);
+                }}
+              />
+            ) : (
+              <PantallaDoorTrim
+                user={USUARIO_PUESTO}
+                config={config}
+                escaneo={equipo === "CARGA"}
+                onLogout={() => {
+                  setError(null);
+                  setConLogin(true);
+                }}
+                textoLogout="Producción ›"
+              />
+            )}
           </ErrorPantalla>
         </View>
       </SafeAreaView>
@@ -192,8 +219,13 @@ export default function App() {
         </TouchableOpacity>
 
         {/* IP del servidor (una PC en la misma red con INICIAR-DOORTRIM-LOCAL.bat). */}
-        <Modal visible={showServidor} transparent animationType="fade" onRequestClose={() => setShowServidor(false)}>
-          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 20 }}>
+        <Modal visible={showServidor} transparent animationType="fade" onRequestClose={cerrarServidor}>
+          {/* Con scroll: en horizontal no entra entera en un celular. */}
+          <ScrollView
+            style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)" }}
+            contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 20 }}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={{ backgroundColor: "#1f2937", borderRadius: 12, padding: 20 }}>
               <Text style={{ color: "#fff", fontSize: 20, fontWeight: "bold", marginBottom: 6 }}>Servidor</Text>
               <Text style={{ color: "#d1d5db", fontSize: 15, marginBottom: 12 }}>
@@ -221,22 +253,23 @@ export default function App() {
                 placeholderTextColor="#9ca3af"
                 keyboardType="number-pad"
               />
-              <TouchableOpacity
-                onPress={() => {
-                  const nuevo = !escaneo;
-                  setEscaneo(nuevo);
-                  guardarModoEscaneo(nuevo);
-                }}
-                style={{ marginTop: 10, paddingVertical: 10, borderRadius: 6, backgroundColor: escaneo ? colors.green : "#374151" }}
-              >
-                <Text style={{ color: escaneo ? "#000" : "#fff", fontWeight: "bold", textAlign: "center", fontSize: 15 }}>
-                  MODO ESCANEO (celular): {escaneo ? "SÍ" : "NO"}
-                </Text>
-              </TouchableOpacity>
+              <Text style={{ color: "#d1d5db", fontSize: 15, marginTop: 14 }}>Este equipo es:</Text>
+              {USOS.map(([id, texto]) => (
+                <TouchableOpacity
+                  key={id}
+                  onPress={() => {
+                    setEquipo(id);
+                    guardarModoEquipo(id);
+                  }}
+                  style={{ marginTop: 6, paddingVertical: 10, borderRadius: 6, backgroundColor: equipo === id ? colors.green : "#374151" }}
+                >
+                  <Text style={{ color: equipo === id ? "#000" : "#fff", fontWeight: "bold", textAlign: "center", fontSize: 15 }}>{texto}</Text>
+                </TouchableOpacity>
+              ))}
               {servidorMsg ? <Text style={{ color: "#fbbf24", fontSize: 15, marginTop: 8 }}>{servidorMsg}</Text> : null}
               <View style={{ flexDirection: "row", marginTop: 16 }}>
                 <TouchableOpacity
-                  onPress={() => setShowServidor(false)}
+                  onPress={cerrarServidor}
                   style={[styles.bigButton, { flex: 1, backgroundColor: "#374151", marginRight: 8 }]}
                 >
                   <Text style={[styles.bigButtonText, { color: "#fff" }]}>CERRAR</Text>
@@ -250,7 +283,7 @@ export default function App() {
                 </TouchableOpacity>
               </View>
             </View>
-          </View>
+          </ScrollView>
         </Modal>
 
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.body}>

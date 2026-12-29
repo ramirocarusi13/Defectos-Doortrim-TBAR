@@ -847,7 +847,11 @@ function dibujar() {
   // En door trim las piezas con defecto ya estan en la principal.
   if (REPORTE !== "doortrim") k.push(tarjeta("PIEZAS CON DEFECTO", new Set(filas.map((x) => x.qr)).size, "#2a78d6", { nota: "QR distintos" }));
   // Estado: cuanto falta resolver y validar, en una barra repartida.
-  const est = [["Pendientes", nEst("PENDIENTE"), "#ea580c", "Falta retrabajar"], ["Retrabajados", nEst("RETRABAJADO", "REPARADO", "CAMBIADO"), "#0891b2", "Esperan validación"], ["Validados", nEst("VALIDADO"), "#15803d", "Cerrados"]];
+  // Armrest: el celular de retrabajo cierra la pieza (retrabajada o scrap), sin validacion.
+  const arm = REPORTE === "armrest", scrap = nEst("SCRAP"), validados = nEst("VALIDADO");
+  const est = [["Pendientes", nEst("PENDIENTE"), "#ea580c", "Falta retrabajar"], ["Retrabajados", nEst("RETRABAJADO", "REPARADO", "CAMBIADO"), "#0891b2", arm ? "Definidos por retrabajo" : "Esperan validación"]];
+  if (arm || scrap) est.push(["Scrap", scrap, "#b91c1c", "Pieza descartada"]);
+  if (!arm || validados) est.push(["Validados", validados, "#15803d", "Cerrados"]);
   const barra = h("div", { class: "kpi-barra", role: "img", "aria-label": est.map(([n, v]) => n + ": " + fmt(v)).join(", ") },
     est.filter(([, v]) => v).map(([n, v, c]) => { const i = h("i", { title: n + ": " + fmt(v) }); i.style.flexGrow = v; i.style.background = c; return i; }));
   k.push(tarjeta("ESTADO DE LOS DEFECTOS", null, "#0891b2", {

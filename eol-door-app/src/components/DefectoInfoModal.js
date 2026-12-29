@@ -95,7 +95,7 @@ export default function DefectoInfoModal({ visible, defecto, views = [], onClose
               <View
                 style={[
                   styles.estadoBanner,
-                  { backgroundColor: reparado ? colors.green : colors.orange, marginTop: 10 },
+                  { backgroundColor: defecto?.estado === "SCRAP" ? colors.red : reparado ? colors.green : colors.orange, marginTop: 10 },
                 ]}
               >
                 <Text style={styles.estadoText}>

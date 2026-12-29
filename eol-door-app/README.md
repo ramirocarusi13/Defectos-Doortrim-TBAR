@@ -25,6 +25,17 @@ Calidad = departamento CALIDAD (y el usuario de práctica 9005, CAPACITACION). T
 como producción. Usuario de práctica de producción: 9006 (`php backend/seed-usuario-retrabajo-practica.php`).
 Prueba del circuito: `php backend/doortrim-local-test.php`.
 
+## Celulares de armrest / ornamento
+Son dos, con el mismo APK. Se elige en la ventana Servidor (mantener 3 s el título), "Este equipo es":
+- **CELULAR: CARGAR DEFECTOS** (`PantallaDoorTrim.js`, `escaneo`): escanea la pieza y marca el defecto.
+  Queda `PENDIENTE` con `puesto_nombre = 'DOOR ESCANEO'`.
+- **CELULAR: RETRABAJO** (`PantallaRetrabajoCelular.js`, sin login): escanea la pieza y la define entera,
+  **RETRABAJADO** o **SCRAP** (`GET`/`PUT eol-door/retrabajo-celular`). Solo ve lo que cargó el otro
+  celular, no lo de las tablets. Escaneándola de nuevo se corrige.
+
+El estado queda en `eol_defectos.estado` (cuándo: `reparado_at`). Para el hora a hora:
+`CONSULTA-HORA-A-HORA.sql` en la raíz (hay una fila por defecto: contar `qr` distintos).
+
 ## La pieza sale del QR (app de cámaras, sin JITMS)
 Los QR los genera la app de cámaras del .153 (sus datos están en la base `TB-L` de ese server).
 Door **no consulta JITMS**: `POST eol-door/qr` (`backend/app/Services/DoorQrService.php`) lee el QR

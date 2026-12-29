@@ -571,6 +571,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
             }}
           >
             <Text style={{ color: "#fff", fontSize: 26, fontWeight: "bold", textAlign: "center" }}>DEFECTO CARGADO</Text>
+            {escaneo ? <Text style={{ color: "#fff", fontSize: 18, fontWeight: "bold", textAlign: "center", marginTop: 8 }}>RETRABAJO PENDIENTE</Text> : null}
           </View>
         </View>
       </SafeAreaView>

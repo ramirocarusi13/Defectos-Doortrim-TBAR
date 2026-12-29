@@ -293,6 +293,15 @@ export function retrabajarDefectoDoor(id, payload) {
   return put(`eol-door/defecto/${id}/retrabajar`, payload);
 }
 
+// Celular de retrabajo: la pieza escaneada (armrest / ornamento) con todos sus
+// defectos, y definirla entera. resultado = 'RETRABAJADO' | 'SCRAP'
+export function getPiezaCelular(qr) {
+  return get(`eol-door/retrabajo-celular${qs({ qr })}`);
+}
+export function resolverPiezaCelular(payload) {
+  return put("eol-door/retrabajo-celular", payload);
+}
+
 // Lo que produccion ya resolvio (retrabajado o pieza cambiada) y espera Calidad.
 export function getValidacionesDoor(qr) {
   return get(`eol-door/validaciones${qs({ qr })}`);
@@ -423,19 +432,23 @@ export async function guardarPuestoMain(v) {
   }
 }
 
-// Modo escaneo (celular del puesto de armrest / ornamento): no mira tblDoorMain, se
-// escanea a mano. Apagado por defecto: las tablets siguen igual.
+// Para que se usa este equipo:
+//   TABLET    mira tblDoorMain (por defecto: las tablets siguen igual)
+//   CARGA     celular que escanea a mano armrest / ornamento y carga el defecto
+//   RETRABAJO celular que escanea esa pieza y la define: RETRABAJADO o SCRAP
+// Se guarda "0" / "1" / "2" ("1" es el modo escaneo de siempre).
 const KEY_ESCANEO = "doortrim_modo_escaneo";
-export async function cargarModoEscaneo() {
+const MODOS_EQUIPO = ["TABLET", "CARGA", "RETRABAJO"];
+export async function cargarModoEquipo() {
   try {
-    return (await AsyncStorage.getItem(KEY_ESCANEO)) === "1";
+    return MODOS_EQUIPO[Number(await AsyncStorage.getItem(KEY_ESCANEO))] || "TABLET";
   } catch (e) {
-    return false;
+    return "TABLET";
   }
 }
-export async function guardarModoEscaneo(activo) {
+export async function guardarModoEquipo(modo) {
   try {
-    await AsyncStorage.setItem(KEY_ESCANEO, activo ? "1" : "0");
+    await AsyncStorage.setItem(KEY_ESCANEO, String(Math.max(0, MODOS_EQUIPO.indexOf(modo))));
   } catch (e) {
     /* vale hasta cerrar la app */
   }

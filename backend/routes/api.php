@@ -111,6 +111,9 @@ Route::group(['middleware' => ['cors', 'json.response']], function () {
     Route::post('eol-door/marcar-retrabajo', [\App\Http\Controllers\EolDoorController::class, 'marcarRetrabajo']);
     Route::get('eol-door/retrabajos', [\App\Http\Controllers\EolDoorController::class, 'retrabajos']);
     Route::put('eol-door/defecto/{id}/retrabajar', [\App\Http\Controllers\EolDoorController::class, 'retrabajar']);
+    // Celular de retrabajo (armrest / ornamento): escanea y define RETRABAJADO o SCRAP.
+    Route::get('eol-door/retrabajo-celular', [\App\Http\Controllers\EolDoorController::class, 'piezaCelular']);
+    Route::put('eol-door/retrabajo-celular', [\App\Http\Controllers\EolDoorController::class, 'resolverPiezaCelular']);
     Route::get('eol-door/validaciones', [\App\Http\Controllers\EolDoorController::class, 'validaciones']);
     Route::put('eol-door/defecto/{id}/validar', [\App\Http\Controllers\EolDoorController::class, 'validarDefecto']);
     Route::get('eol-door', [\App\Http\Controllers\EolDoorController::class, 'listarDoors']);

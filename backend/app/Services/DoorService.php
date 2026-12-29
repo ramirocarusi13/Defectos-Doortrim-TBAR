@@ -512,6 +512,48 @@ class DoorService
         });
     }
 
+    /** Puesto con el que guarda el celular de armrest / ornamento. */
+    public const PUESTO_CELULAR = 'DOOR ESCANEO';
+
+    /**
+     * Celular de retrabajo: define la pieza ENTERA (todos sus defectos) que cargo el
+     * celular de armrest / ornamento.
+     *   RETRABAJADO: lo PENDIENTE (o un SCRAP puesto por error) queda RETRABAJADO.
+     *   SCRAP:       todos los defectos de la pieza quedan SCRAP.
+     * Quien y cuando queda en reparado_por_nombre / reparado_at. Mandarlo dos veces
+     * no cambia nada. Devuelve cuantos defectos cambio.
+     */
+    public static function resolverPieza(string $qr, string $resultado, ?User $user, ?string $nombre = null): int
+    {
+        $desde = [
+            'RETRABAJADO' => ['PENDIENTE', 'SCRAP'],
+            'SCRAP'       => ['PENDIENTE', 'RETRABAJADO', 'CAMBIADO', 'VALIDADO'],
+        ][$resultado] ?? throw new \RuntimeException('Resultado invalido (RETRABAJADO o SCRAP)', 422);
+
+        return DB::transaction(function () use ($qr, $resultado, $user, $nombre, $desde) {
+            $defectos = EolDefecto::where('flujo', 'DOOR')
+                ->where('puesto_nombre', self::PUESTO_CELULAR)
+                ->where('qr', $qr)
+                ->lockForUpdate()
+                ->get();
+            if ($defectos->isEmpty()) {
+                throw new \RuntimeException('Esa pieza no tiene defectos cargados', 404);
+            }
+            $cambian = $defectos->whereIn('estado', $desde);
+            foreach ($cambian as $defecto) {
+                $antes = $defecto->estado;
+                $defecto->update([
+                    'estado'              => $resultado,
+                    'reparado_por'        => $user?->id,
+                    'reparado_por_nombre' => $user?->name ?? $nombre,
+                    'reparado_at'         => now(),
+                ]);
+                self::registrarEventoDefecto($defecto, $resultado, $user, null, 'DOOR RETRABAJO', "Celular de retrabajo (estaba {$antes})");
+            }
+            return $cambian->count();
+        });
+    }
+
     /**
      * Calidad valida el door trim cuando vuelve de produccion (retrabajado o con la
      * pieza cambiada). validar -> VALIDADO. rechazar -> vuelve a PENDIENTE para que

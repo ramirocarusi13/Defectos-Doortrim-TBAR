@@ -31,7 +31,8 @@ Son dos, con el mismo APK. Se elige en la ventana Servidor (mantener 3 s el tít
   Queda `PENDIENTE` con `puesto_nombre = 'DOOR ESCANEO'`.
 - **CELULAR: RETRABAJO** (`PantallaRetrabajoCelular.js`, sin login): escanea la pieza y la define entera,
   **RETRABAJADO** o **SCRAP** (`GET`/`PUT eol-door/retrabajo-celular`). Solo ve lo que cargó el otro
-  celular, no lo de las tablets. Escaneándola de nuevo se corrige.
+  celular, no lo de las tablets. Escaneándola de nuevo se corrige. Si la pieza no tiene nada cargado,
+  **CARGAR DEFECTO** la marca ahí mismo (queda con `marcado_por_nombre = 'RETRABAJO DOOR'`) y después se define.
 
 El estado queda en `eol_defectos.estado` (cuándo: `reparado_at`). Para el hora a hora:
 `CONSULTA-HORA-A-HORA.sql` en la raíz (hay una fila por defecto: contar `qr` distintos).

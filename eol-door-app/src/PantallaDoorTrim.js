@@ -82,7 +82,11 @@ const STEP_MARCAR = "MARCAR";
 
 const PALETTE = ["F59E0B", "EF4444", "22C55E", "2563EB", "A855F7", "EC4899", "14B8A6", "F97316"];
 
-export default function PantallaDoorTrim({ user, config: configProp, onLogout, textoLogout, escaneo = false }) {
+//
+// qrInicial: la abre el celular de retrabajo para cargar UN defecto en una pieza que
+// no tenia nada. Va directo a marcar y al terminar avisa con onListo(): sin nada si
+// se cancelo, { guardado: true } o { error }.
+export default function PantallaDoorTrim({ user, config: configProp, onLogout, textoLogout, escaneo = false, qrInicial = null, cargadoPor = null, onListo }) {
   const [config, setConfig] = useState(configProp || null);
   const [step, setStep] = useState(STEP_SET);
   const [qr, setQr] = useState("");
@@ -146,6 +150,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
   useEffect(() => {
     if (!config) getFactoryConfig().then((c) => c?.data && setConfig(c.data));
     cargarCatalogo();
+    if (qrInicial) buscarSet(qrInicial);
     return () => {
       [scanTimer, focusTimer, resetTimer].forEach((t) => t.current && clearTimeout(t.current));
     };
@@ -277,6 +282,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
   };
 
   const reset = () => {
+    if (qrInicial) return onListo();
     setStep(STEP_SET);
     setExistentes([]);
     setShowExistentes(false);
@@ -323,6 +329,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       const clave = ["NP", q.sd_qr || q.sd, q.posicion, q.mano].filter(Boolean).join(" ");
       const m = (cfg?.models || []).find((x) => esModeloNP(x) && x.code === clave);
       if (!m) {
+        if (qrInicial) return onListo({ error: "NO ES UNA PIEZA DE ORNAMENTO / ARMREST" });
         // Esconde el teclado y devuelve el foco: sin foco el lector no escribe.
         Keyboard.dismiss();
         focusQr(250);
@@ -335,6 +342,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       return;
     }
     if (!q) {
+      if (qrInicial) return onListo({ error: /conect/i.test(res?.message || "") ? "SIN CONEXIÓN. ESCANEÁ DE NUEVO" : "NO ES UNA PIEZA DE ORNAMENTO / ARMREST" });
       if (escaneo) {
         // Este puesto solo abre sus modelos: sin elegir a mano.
         Keyboard.dismiss();
@@ -535,7 +543,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       secuencia: setInfo?.secuencia != null ? String(setInfo.secuencia) : undefined,
       linea: setInfo?.linea || (typeof user?.linea === "string" ? user.linea : user?.linea?.codigo),
       user: user?.id,
-      usuario_nombre: usuarioPieza || undefined,
+      usuario_nombre: usuarioPieza || cargadoPor || undefined,
       puesto_nombre: escaneo ? "DOOR ESCANEO" : "DOORTRIM",
     });
     setGuardando(false);
@@ -543,6 +551,7 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
       Alert.alert("Error", res?.message || "No se pudo guardar el defecto. Reintentá.");
       return;
     }
+    if (qrInicial) return onListo({ guardado: true });
     setExito({ pieza: pieza?.nombre, defectos: circles.length });
     if (resetTimer.current) clearTimeout(resetTimer.current);
     resetTimer.current = setTimeout(() => {
@@ -574,6 +583,15 @@ export default function PantallaDoorTrim({ user, config: configProp, onLogout, t
             {escaneo ? <Text style={{ color: "#fff", fontSize: 18, fontWeight: "bold", textAlign: "center", marginTop: 8 }}>RETRABAJO PENDIENTE</Text> : null}
           </View>
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Abierta desde retrabajo: mientras busca la pieza no se muestra el escaneo.
+  if (qrInicial && step === STEP_SET) {
+    return (
+      <SafeAreaView style={[styles.screen, { justifyContent: "center" }]}>
+        <ActivityIndicator color={colors.green} size="large" />
       </SafeAreaView>
     );
   }

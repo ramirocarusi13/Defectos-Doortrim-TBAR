@@ -7,6 +7,10 @@ import { getFactoryConfig, getPiezaCelular, resolverPiezaCelular } from "./api";
 import { vistasDoorTrim } from "./factoryConfig";
 import { normTipo } from "./doortrim";
 import DefectoInfoModal from "./components/DefectoInfoModal";
+import PantallaDoorTrim from "./PantallaDoorTrim";
+
+// Con este nombre queda lo que resuelve, y lo que carga, este celular.
+const QUIEN = "RETRABAJO DOOR";
 
 const COLOR_ESTADO = { PENDIENTE: colors.orange, SCRAP: colors.red };
 const TEXTO_ESTADO = { PENDIENTE: "RETRABAJO PENDIENTE" };
@@ -21,10 +25,14 @@ const estadoPieza = (defectos) =>
 // Celular de RETRABAJO (armrest / ornamento): se escanea la pieza que cargo el otro
 // celular y se define entera, RETRABAJADO o SCRAP. Eso cambia eol_defectos.estado,
 // que es lo que se cuenta en el hora a hora.
+// Si la pieza no tiene nada (Calidad no lo cargo o salio asi de la linea), el
+// retrabajador carga el defecto aca mismo y despues la define.
 export default function PantallaRetrabajoCelular({ config: configProp, onAjustes }) {
   const [config, setConfig] = useState(configProp || null);
   const [qr, setQr] = useState("");
   const [pieza, setPieza] = useState(null); // { qr, defectos }
+  const [sinDefectos, setSinDefectos] = useState(null); // qr escaneado sin nada cargado
+  const [cargando, setCargando] = useState(null); // qr al que se le esta marcando un defecto
   const [loading, setLoading] = useState(false);
   const [guardando, setGuardando] = useState(null);
   const [error, setError] = useState(null);
@@ -52,9 +60,13 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
     if (configProp) setConfig(configProp);
   }, [configProp]);
 
+  // Vertical, salvo mientras se marca (PantallaDoorTrim la pone horizontal).
   useEffect(() => {
-    const { PORTRAIT_UP, LANDSCAPE } = ScreenOrientation.OrientationLock;
-    ScreenOrientation.lockAsync(PORTRAIT_UP).catch(() => {});
+    if (!cargando) ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+  }, [cargando]);
+
+  useEffect(() => {
+    const { LANDSCAPE } = ScreenOrientation.OrientationLock;
     if (!configProp) getFactoryConfig().then((c) => c?.data && setConfig(c.data));
     focusQr();
     return () => {
@@ -78,6 +90,7 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
     setExito(null);
     setVerDefecto(null);
     setPieza(null);
+    setSinDefectos(null);
     setError(null);
     setLoading(true);
     const res = await getPiezaCelular(v);
@@ -86,7 +99,7 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
     if (res?.error || !Array.isArray(res?.data)) {
       avisar("NO SE PUDO BUSCAR LA PIEZA. ESCANEÁ DE NUEVO");
     } else if (res.data.length === 0) {
-      avisar("ESTA PIEZA NO TIENE DEFECTOS CARGADOS");
+      setSinDefectos(v);
     } else {
       setPieza({ qr: v, defectos: res.data });
     }
@@ -100,6 +113,7 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
   const salir = () => {
     pedido.current++;
     setPieza(null);
+    setSinDefectos(null);
     setError(null);
     focusQr();
   };
@@ -107,7 +121,7 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
   const guardar = async (resultado) => {
     if (guardando) return;
     setGuardando(resultado);
-    const res = await resolverPiezaCelular({ qr: pieza.qr, resultado, usuario_nombre: "RETRABAJO DOOR" });
+    const res = await resolverPiezaCelular({ qr: pieza.qr, resultado, usuario_nombre: QUIEN });
     setGuardando(null);
     if (res?.error || !res?.data) {
       Alert.alert("No se guardó", res?.message || "Reintentá.");
@@ -117,6 +131,16 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
     setPieza(null);
     focusQr();
     luego("exito", () => setExito(null), 2500);
+  };
+
+  // Volvio de marcar: con el defecto guardado se abre la pieza para definirla.
+  const finCarga = (r) => {
+    const v = cargando;
+    setCargando(null);
+    if (r?.guardado) return buscar(v);
+    setSinDefectos(null);
+    if (r?.error) avisar(r.error);
+    focusQr();
   };
 
   const estado = pieza ? estadoPieza(pieza.defectos) : null;
@@ -152,6 +176,12 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
       </TouchableOpacity>
     );
 
+  if (cargando) {
+    return (
+      <PantallaDoorTrim user={{ id: null, name: QUIEN }} config={config} escaneo qrInicial={cargando} cargadoPor={QUIEN} onListo={finCarga} />
+    );
+  }
+
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
@@ -184,7 +214,23 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
             <Text style={{ color: "#fff", fontSize: 20, fontWeight: "bold", textAlign: "center", marginTop: 8 }}>{exito.nombre}</Text>
           </View>
         ) : null}
-        {!loading && !error && !exito && !pieza ? <Text style={styles.emptyText}>ESPERANDO ESCANEO</Text> : null}
+        {sinDefectos ? (
+          <>
+            <Text style={styles.emptyText}>ESTA PIEZA NO TIENE DEFECTOS CARGADOS</Text>
+            <Text style={styles.hint}>{sinDefectos}</Text>
+            <TouchableOpacity
+              onPress={() => setCargando(sinDefectos)}
+              focusable={false}
+              style={[styles.bigButton, { backgroundColor: colors.blue, marginTop: 32, paddingVertical: 28 }]}
+            >
+              <Text style={[styles.bigButtonText, { color: "#fff" }]}>CARGAR DEFECTO</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={salir} focusable={false} style={{ alignSelf: "center", paddingVertical: 20, paddingHorizontal: 24 }}>
+              <Text style={{ color: colors.orange, fontWeight: "bold", fontSize: 16 }}>CANCELAR</Text>
+            </TouchableOpacity>
+          </>
+        ) : null}
+        {!loading && !error && !exito && !pieza && !sinDefectos ? <Text style={styles.emptyText}>ESPERANDO ESCANEO</Text> : null}
 
         {pieza ? (
           <>

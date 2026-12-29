@@ -40,6 +40,11 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
     clearTimeout(timers.current[clave]);
     timers.current[clave] = setTimeout(fn, ms);
   };
+  // El aviso se borra solo: si queda en pantalla parece del escaneo siguiente.
+  const avisar = (texto) => {
+    setError(texto);
+    luego("aviso", () => setError(null), 4000);
+  };
   // Sin foco el lector no escribe.
   const focusQr = () => luego("foco", () => qrRef.current?.focus(), 250);
 
@@ -69,6 +74,7 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
     if (!v || guardando) return;
     const n = ++pedido.current;
     clearTimeout(timers.current.exito);
+    clearTimeout(timers.current.aviso);
     setExito(null);
     setVerDefecto(null);
     setPieza(null);
@@ -78,10 +84,9 @@ export default function PantallaRetrabajoCelular({ config: configProp, onAjustes
     if (n !== pedido.current) return;
     setLoading(false);
     if (res?.error || !Array.isArray(res?.data)) {
-      // Servidor sin actualizar: Laravel contesta en ingles que la ruta no existe.
-      setError(/route/i.test(res?.message || "") ? "FALTA ACTUALIZAR EL SERVIDOR" : res?.message || "No se pudo buscar la pieza. Escaneá de nuevo.");
+      avisar("NO SE PUDO BUSCAR LA PIEZA. ESCANEÁ DE NUEVO");
     } else if (res.data.length === 0) {
-      setError("ESTA PIEZA NO TIENE DEFECTOS CARGADOS");
+      avisar("ESTA PIEZA NO TIENE DEFECTOS CARGADOS");
     } else {
       setPieza({ qr: v, defectos: res.data });
     }
